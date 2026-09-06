@@ -1236,6 +1236,50 @@ length 256 (`0.959`) to partial recall at length 512 (`0.713`). Thus KVM is not
 identical to per-token memory, but it is much closer to per-token than to
 naive recurrent or RMT-style memory on long synthetic recall.
 
+### Preliminary Memory-Budget Curve
+
+Status: partial Colab run. This is the first all-model budget-curve run using
+the new `--per-token-memory-dims` flag. The completed rows so far cover
+copy-64 for per-token and custom recurrent memory. RMT-style was in progress
+and KVM-style had not started in the attached trace, so those rows are not
+recorded here yet.
+
+Command:
+
+```bash
+python3 experiments/run_copy_sweep.py \
+  --lengths 64 128 256 \
+  --models per_token recurrent rmt kvm \
+  --per-token-memory-dims 64 32 16 8 \
+  --recurrent-shapes 256x128 128x128 64x128 32x128 \
+  --steps 3000 \
+  --num-examples 30000 \
+  --test-examples 3000 \
+  --batch-size 64 \
+  --csv-path logs/copy_budget_curve_all.csv
+```
+
+Completed copy-64 validation trace:
+
+| Model | Budget Setting | Approx. Mem Floats | Step-3000 Copy Acc |
+|---|---:|---:|---:|
+| Per-token | memory_dim=64 | 33,536 | 1.000 |
+| Per-token | memory_dim=32 | 16,768 | 1.000 |
+| Per-token | memory_dim=16 | 8,384 | 0.980 |
+| Per-token | memory_dim=8 | 4,192 | 0.551 |
+| Recurrent | 256x128 | 32,768 | 0.031 |
+| Recurrent | 128x128 | 16,384 | 0.031 |
+| Recurrent | 64x128 | 8,192 | 0.032 |
+| Recurrent | 32x128 | 4,096 | 0.031 |
+
+Interpretation: the partial curve already shows a sharp difference on dense
+copy. Per-token memory degrades gracefully as the per-token memory dimension is
+shrunk, remaining near-perfect through roughly 8K floats and retaining partial
+copy ability around 4K floats. The custom recurrent model stays at chance
+across the same budget range. The missing KVM rows are the important remaining
+part of this curve because prior KVM copy results suggest it may degrade much
+more gracefully than recurrent/RMT-style memory.
+
 ### KVM Slot-Usage Diagnostics
 
 KVM slot diagnostics measure whether compressed writes spread across the fixed

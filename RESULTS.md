@@ -1302,6 +1302,93 @@ using compressed slots broadly. On KV-64, it still uses slots broadly but fails
 exact retrieval, suggesting the bottleneck is preserving/recovering many random
 bindings in the compressed representation rather than slot underuse.
 
+## Synthetic Memory-Budget Curve
+
+Status: single-run budget curves completed for copy-64, needle-128, and random
+KV-16. These curves sweep compressed historical-state capacity. KVM-style rows
+match the compressed-state levels, while KVM's exact local window remains an
+additional persistent state component reported separately in the paper.
+
+### Copy-64 Budget Curve
+
+| Model | Shape / Dim | Compressed Mem Floats | Accuracy |
+|---|---:|---:|---:|
+| Per-token | dim 64 | 33,536 | 1.000 |
+| Per-token | dim 32 | 16,768 | 1.000 |
+| Per-token | dim 16 | 8,384 | 0.982 |
+| Per-token | dim 8 | 4,192 | 0.590 |
+| Recurrent | 256x128 | 32,768 | 0.031 |
+| Recurrent | 128x128 | 16,384 | 0.031 |
+| Recurrent | 64x128 | 8,192 | 0.031 |
+| Recurrent | 32x128 | 4,096 | 0.030 |
+| RMT-style | 256x128 | 32,768 | 0.031 |
+| RMT-style | 128x128 | 16,384 | 0.031 |
+| RMT-style | 64x128 | 8,192 | 0.030 |
+| RMT-style | 32x128 | 4,096 | 0.123 |
+| KVM-style | 64x128 | 32,768 | 1.000 |
+| KVM-style | 32x128 | 16,384 | 1.000 |
+| KVM-style | 16x128 | 8,192 | 0.996 |
+| KVM-style | 8x128 | 4,096 | 1.000 |
+
+Interpretation: per-token memory degrades gradually only at very small
+per-token dimensions, while naive recurrent and RMT-style memory remain near
+chance across the same compressed-budget range. KVM-style memory preserves
+near-perfect copy-64 accuracy down to the smallest compressed-slot budget
+tested.
+
+### Needle-128 Budget Curve
+
+| Model | Shape / Dim | Compressed Mem Floats | Accuracy |
+|---|---:|---:|---:|
+| Per-token | dim 64 | 36,352 | 1.000 |
+| Per-token | dim 32 | 18,176 | 1.000 |
+| Per-token | dim 16 | 9,088 | 1.000 |
+| Per-token | dim 8 | 4,544 | 1.000 |
+| Recurrent | 256x128 | 32,768 | 0.015 |
+| Recurrent | 128x128 | 16,384 | 0.015 |
+| Recurrent | 64x128 | 8,192 | 0.015 |
+| Recurrent | 32x128 | 4,096 | 0.015 |
+| RMT-style | 256x128 | 32,768 | 0.807 |
+| RMT-style | 128x128 | 16,384 | 0.689 |
+| RMT-style | 64x128 | 8,192 | 1.000 |
+| RMT-style | 32x128 | 4,096 | 1.000 |
+| KVM-style | 64x128 | 32,768 | 1.000 |
+| KVM-style | 32x128 | 16,384 | 1.000 |
+| KVM-style | 16x128 | 8,192 | 1.000 |
+| KVM-style | 8x128 | 4,096 | 1.000 |
+
+Interpretation: per-token and KVM-style memory solve needle-128 at every
+compressed budget tested. RMT-style memory also solves the task at the smaller
+slot counts in this single run, but is lower at the larger slot counts; this
+non-monotonicity should not be overinterpreted without seed checks. The custom
+recurrent updater remains near chance throughout.
+
+### Random KV-16 Budget Curve
+
+| Model | Shape / Dim | Compressed Mem Floats | Accuracy |
+|---|---:|---:|---:|
+| Per-token | dim 64 | 9,472 | 0.058 |
+| Per-token | dim 32 | 4,736 | 0.052 |
+| Per-token | dim 16 | 2,368 | 0.045 |
+| Per-token | dim 8 | 1,184 | 0.021 |
+| Recurrent | 256x128 | 32,768 | 0.013 |
+| Recurrent | 128x128 | 16,384 | 0.010 |
+| Recurrent | 64x128 | 8,192 | 0.020 |
+| Recurrent | 32x128 | 4,096 | 0.031 |
+| RMT-style | 256x128 | 32,768 | 0.012 |
+| RMT-style | 128x128 | 16,384 | 0.010 |
+| RMT-style | 64x128 | 8,192 | 0.014 |
+| RMT-style | 32x128 | 4,096 | 0.025 |
+| KVM-style | 64x128 | 32,768 | 0.066 |
+| KVM-style | 32x128 | 16,384 | 0.066 |
+| KVM-style | 16x128 | 8,192 | 0.066 |
+| KVM-style | 8x128 | 4,096 | 0.066 |
+
+Interpretation: random KV-16 remains difficult for all compressed-memory
+models in this setup. KVM-style memory is the strongest row and is flat across
+the compressed-slot budgets tested, per-token degrades as its per-token
+dimension shrinks, and recurrent/RMT-style memory remain weaker.
+
 ## Token Salience and Retention Probe
 
 Status: first-pass oracle retention probe completed for copy-32, needle-64, and

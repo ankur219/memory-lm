@@ -7,3 +7,9 @@ data/tiktoken_cache/
 *.pt
 *.pth
 baselines/recurrent-memory-transformer/
+
+# Published research artifacts
+!logs/*.csv
+!checkpoints/**/*.pt
+!runs/cross_chunk_loss_weighting_seed0/**
+!final_experiments/outputs/**/*.pt

@@ -942,3 +942,15 @@ See `configs/research_30m_example.yaml`. With SwiGLU MLP ratio 4, this is roughl
 - Per-token compressed attention applies RoPE in compressed head space. Very small `memory_dim` values may lose positional capacity.
 - Training FLOPs are not yet exactly matched; persistent memory accounting is implemented first.
 - The real-text path now supports `tiktoken`; tokenizer choice must remain fixed across compared runs.
+
+## Recent research artifacts
+
+- [Current manuscript](paper/main.tex) and [figures](paper/figures/)
+- [Cross-chunk weighting results](runs/cross_chunk_loss_weighting_seed0/)
+- [Final diagnostics and random-KV report](final_experiments/outputs/REPORT.md)
+- [Resumable study runner](final_experiments/run_study.py)
+
+Run `python final_experiments/run_study.py --stage all` from the repository
+root after installing the requirements. The published outputs are reused.
+Use `--out <new-directory>` for an independent output location. The study
+requires the Copy-32 checkpoints in `runs/cross_chunk_loss_weighting_seed0/`.

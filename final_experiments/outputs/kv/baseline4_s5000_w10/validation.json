@@ -1,0 +1,82 @@
+[
+  {
+    "step": 500,
+    "train_loss": 1.7260394096374512,
+    "accuracy": 0.3296,
+    "answer_ce": 1.3889324686050415,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 1000,
+    "train_loss": 1.6595593690872192,
+    "accuracy": 0.3238,
+    "answer_ce": 1.3495379047393798,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 1500,
+    "train_loss": 1.6769729852676392,
+    "accuracy": 0.3266,
+    "answer_ce": 1.3362545333862306,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 2000,
+    "train_loss": 1.6583919525146484,
+    "accuracy": 0.3246,
+    "answer_ce": 1.3204542070388794,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 2500,
+    "train_loss": 1.6378978490829468,
+    "accuracy": 0.3286,
+    "answer_ce": 1.325550475692749,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 3000,
+    "train_loss": 1.6253600120544434,
+    "accuracy": 0.3202,
+    "answer_ce": 1.3239879962921142,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 3500,
+    "train_loss": 1.636783242225647,
+    "accuracy": 0.3172,
+    "answer_ce": 1.321812540435791,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 4000,
+    "train_loss": 1.6456974744796753,
+    "accuracy": 0.3318,
+    "answer_ce": 1.3256795236587524,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 4500,
+    "train_loss": 1.6549972295761108,
+    "accuracy": 0.3316,
+    "answer_ce": 1.319209630203247,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  },
+  {
+    "step": 5000,
+    "train_loss": 1.621266484260559,
+    "accuracy": 0.3186,
+    "answer_ce": 1.3470636169433594,
+    "random_input_value_reference": 0.29665,
+    "examples": 5000
+  }
+]

@@ -1,0 +1,4 @@
+model,gap,condition,accuracy,correct,total,seed,steps,batch_size,memory_tokens,memory_dim,chunk_size,checkpoint
+rmt,64,normal,0.20333333333333334,610,3000,0,3000,128,256,128,32,checkpoints/rmt_needle64_intervention_seed0.pt
+rmt,64,reset,0.019666666666666666,59,3000,0,3000,128,256,128,32,checkpoints/rmt_needle64_intervention_seed0.pt
+rmt,64,shuffle,0.016,48,3000,0,3000,128,256,128,32,checkpoints/rmt_needle64_intervention_seed0.pt

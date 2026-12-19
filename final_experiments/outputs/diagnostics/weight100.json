@@ -1,0 +1,1630 @@
+{
+  "summary": [
+    {
+      "weight": 100,
+      "condition": "normal",
+      "within_targets": 93000,
+      "cross_targets": 3000,
+      "within_accuracy": 0.9999139784946236,
+      "cross_accuracy": 0.017,
+      "cross_ce": 4.180072766621907,
+      "eos_accuracy": 1.0,
+      "valid_prediction_fraction": 1.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "within_targets": 93000,
+      "cross_targets": 3000,
+      "within_accuracy": 0.9999139784946236,
+      "cross_accuracy": 0.018666666666666668,
+      "cross_ce": 4.187668772379557,
+      "eos_accuracy": 1.0,
+      "valid_prediction_fraction": 1.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "within_targets": 93000,
+      "cross_targets": 3000,
+      "within_accuracy": 0.9999139784946236,
+      "cross_accuracy": 0.01633333333333333,
+      "cross_ce": 4.1801028747558595,
+      "eos_accuracy": 1.0,
+      "valid_prediction_fraction": 1.0
+    }
+  ],
+  "frequencies": [
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 0,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 1,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 2,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 3,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 4,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 5,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 6,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 7,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 8,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 9,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 10,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 11,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 12,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 13,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 14,
+      "count": 1,
+      "fraction": 0.0003333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 15,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 16,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 17,
+      "count": 42,
+      "fraction": 0.014
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 18,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 19,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 20,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 21,
+      "count": 101,
+      "fraction": 0.033666666666666664
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 22,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 23,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 24,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 25,
+      "count": 189,
+      "fraction": 0.063
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 26,
+      "count": 43,
+      "fraction": 0.014333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 27,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 28,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 29,
+      "count": 46,
+      "fraction": 0.015333333333333332
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 30,
+      "count": 407,
+      "fraction": 0.13566666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 31,
+      "count": 92,
+      "fraction": 0.030666666666666665
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 32,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 33,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 34,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 35,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 36,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 37,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 38,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 39,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 40,
+      "count": 53,
+      "fraction": 0.017666666666666667
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 41,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 42,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 43,
+      "count": 49,
+      "fraction": 0.01633333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 44,
+      "count": 89,
+      "fraction": 0.029666666666666668
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 45,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 46,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 47,
+      "count": 32,
+      "fraction": 0.010666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 48,
+      "count": 50,
+      "fraction": 0.016666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 49,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 50,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 51,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 52,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 53,
+      "count": 69,
+      "fraction": 0.023
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 54,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 55,
+      "count": 48,
+      "fraction": 0.016
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 56,
+      "count": 49,
+      "fraction": 0.01633333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 57,
+      "count": 96,
+      "fraction": 0.032
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 58,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 59,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 60,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 61,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 62,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 63,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 64,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 65,
+      "count": 1,
+      "fraction": 0.0003333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 66,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 67,
+      "count": 47,
+      "fraction": 0.015666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 68,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 69,
+      "count": 374,
+      "fraction": 0.12466666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 70,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 71,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 72,
+      "count": 39,
+      "fraction": 0.013
+    },
+    {
+      "weight": 100,
+      "condition": "normal",
+      "token_id": 73,
+      "count": 1083,
+      "fraction": 0.361
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 0,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 1,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 2,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 3,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 4,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 5,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 6,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 7,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 8,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 9,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 10,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 11,
+      "count": 242,
+      "fraction": 0.08066666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 12,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 13,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 14,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 15,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 16,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 17,
+      "count": 42,
+      "fraction": 0.014
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 18,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 19,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 20,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 21,
+      "count": 101,
+      "fraction": 0.033666666666666664
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 22,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 23,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 24,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 25,
+      "count": 189,
+      "fraction": 0.063
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 26,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 27,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 28,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 29,
+      "count": 46,
+      "fraction": 0.015333333333333332
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 30,
+      "count": 457,
+      "fraction": 0.15233333333333332
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 31,
+      "count": 92,
+      "fraction": 0.030666666666666665
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 32,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 33,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 34,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 35,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 36,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 37,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 38,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 39,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 40,
+      "count": 160,
+      "fraction": 0.05333333333333334
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 41,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 42,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 43,
+      "count": 49,
+      "fraction": 0.01633333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 44,
+      "count": 82,
+      "fraction": 0.027333333333333334
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 45,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 46,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 47,
+      "count": 32,
+      "fraction": 0.010666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 48,
+      "count": 111,
+      "fraction": 0.037
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 49,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 50,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 51,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 52,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 53,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 54,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 55,
+      "count": 48,
+      "fraction": 0.016
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 56,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 57,
+      "count": 53,
+      "fraction": 0.017666666666666667
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 58,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 59,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 60,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 61,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 62,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 63,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 64,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 65,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 66,
+      "count": 34,
+      "fraction": 0.011333333333333334
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 67,
+      "count": 109,
+      "fraction": 0.036333333333333336
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 68,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 69,
+      "count": 180,
+      "fraction": 0.06
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 70,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 71,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 72,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "reset",
+      "token_id": 73,
+      "count": 973,
+      "fraction": 0.3243333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 0,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 1,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 2,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 3,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 4,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 5,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 6,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 7,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 8,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 9,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 10,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 11,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 12,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 13,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 14,
+      "count": 1,
+      "fraction": 0.0003333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 15,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 16,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 17,
+      "count": 42,
+      "fraction": 0.014
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 18,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 19,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 20,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 21,
+      "count": 101,
+      "fraction": 0.033666666666666664
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 22,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 23,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 24,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 25,
+      "count": 189,
+      "fraction": 0.063
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 26,
+      "count": 41,
+      "fraction": 0.013666666666666667
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 27,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 28,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 29,
+      "count": 46,
+      "fraction": 0.015333333333333332
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 30,
+      "count": 407,
+      "fraction": 0.13566666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 31,
+      "count": 92,
+      "fraction": 0.030666666666666665
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 32,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 33,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 34,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 35,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 36,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 37,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 38,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 39,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 40,
+      "count": 55,
+      "fraction": 0.018333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 41,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 42,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 43,
+      "count": 49,
+      "fraction": 0.01633333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 44,
+      "count": 91,
+      "fraction": 0.030333333333333334
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 45,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 46,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 47,
+      "count": 32,
+      "fraction": 0.010666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 48,
+      "count": 50,
+      "fraction": 0.016666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 49,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 50,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 51,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 52,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 53,
+      "count": 73,
+      "fraction": 0.024333333333333332
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 54,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 55,
+      "count": 48,
+      "fraction": 0.016
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 56,
+      "count": 50,
+      "fraction": 0.016666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 57,
+      "count": 94,
+      "fraction": 0.03133333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 58,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 59,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 60,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 61,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 62,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 63,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 64,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 65,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 66,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 67,
+      "count": 47,
+      "fraction": 0.015666666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 68,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 69,
+      "count": 371,
+      "fraction": 0.12366666666666666
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 70,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 71,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 72,
+      "count": 37,
+      "fraction": 0.012333333333333333
+    },
+    {
+      "weight": 100,
+      "condition": "shuffle",
+      "token_id": 73,
+      "count": 1084,
+      "fraction": 0.36133333333333334
+    }
+  ],
+  "agreements": [
+    {
+      "weight": 100,
+      "condition_a": "normal",
+      "condition_b": "reset",
+      "prediction_agreement": 0.753,
+      "correctness_agreement": 0.993,
+      "both_correct": 43
+    },
+    {
+      "weight": 100,
+      "condition_a": "normal",
+      "condition_b": "shuffle",
+      "prediction_agreement": 0.979,
+      "correctness_agreement": 0.9993333333333333,
+      "both_correct": 49
+    },
+    {
+      "weight": 100,
+      "condition_a": "reset",
+      "condition_b": "shuffle",
+      "prediction_agreement": 0.7543333333333333,
+      "correctness_agreement": 0.9936666666666667,
+      "both_correct": 43
+    }
+  ],
+  "audit": {
+    "weight": 100,
+    "cross_input_position": 64,
+    "source_position": 32,
+    "target_position": 65,
+    "within_per_example": 31,
+    "cross_per_example": 1,
+    "cross_only_gradient_to_carried_state_l2": 0.1277173012495041,
+    "updater_parameter_gradient_norms_sum": 2.468463212251663,
+    "weight_normalization_verified": true
+  }
+}

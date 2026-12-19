@@ -1,0 +1,44 @@
+{
+  "rows": [
+    {
+      "model": "1",
+      "split": "train",
+      "condition": "normal",
+      "accuracy": 0.015599999576807022,
+      "cross_entropy": 4.202017784118652
+    },
+    {
+      "model": "1",
+      "split": "validation",
+      "condition": "normal",
+      "accuracy": 0.01600000075995922,
+      "cross_entropy": 4.200561046600342
+    },
+    {
+      "model": "1",
+      "split": "test",
+      "condition": "normal",
+      "accuracy": 0.018333332613110542,
+      "cross_entropy": 4.208343029022217
+    },
+    {
+      "model": "1",
+      "split": "test",
+      "condition": "shuffle",
+      "accuracy": 0.018333332613110542,
+      "cross_entropy": 4.208456993103027
+    },
+    {
+      "model": "1",
+      "split": "test",
+      "condition": "zero",
+      "accuracy": 0.013000000268220901,
+      "cross_entropy": 4.161404132843018
+    }
+  ],
+  "best_validation_ce": 4.200561046600342,
+  "epochs": 16,
+  "guessing_accuracy": 0.015625,
+  "guessing_ce": 4.1588830833596715,
+  "identical_slots_verified": true
+}

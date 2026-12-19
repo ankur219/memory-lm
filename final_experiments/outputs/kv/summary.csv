@@ -1,0 +1,4 @@
+label,model,pairs,planned_steps,actual_steps,answer_weight,validation_accuracy,validation_ce,accuracy,answer_ce,random_input_value_reference,examples
+baseline4_s5000_w10,baseline,4,5000,5000,10,0.3186,1.3470636169433594,0.3296,1.342042000770569,0.2965,5000
+baseline4_s15000_w10,baseline,4,15000,15000,10,0.3064,2.0759713706970215,0.3072,2.0580210178375244,0.2965,5000
+baseline4_s15000_w1,baseline,4,15000,15000,1,0.311,1.6453594816207886,0.3002,1.67835289478302,0.2965,5000

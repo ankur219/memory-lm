@@ -1,0 +1,1955 @@
+\documentclass[10pt]{article} % For LaTeX2e -- TMLR requires 10pt
+
+% ---------------------------------------------------------------------------
+% TMLR style file. For the arXiv/preprint version (de-anonymized), swap the
+% line below for: \usepackage[preprint]{tmlr}
+% For the accepted camera-ready version, use: \usepackage[accepted]{tmlr}
+% ---------------------------------------------------------------------------
+\usepackage{tmlr}
+
+% tmlr.sty already loads xcolor, fancyhdr, and natbib -- do not re-load
+% geometry (tmlr.sty sets its own page layout) or xcolor here.
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{amsthm}
+\usepackage{placeins}
+
+\newtheorem{proposition}{Proposition}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue,
+}
+
+\title{\bf Many Small Memories or Few Rich Memories?\\
+\large A Controlled Study of Memory Allocation and Update Mechanisms in Small Language Models}
+
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+% \begin{abstract}
+% Language models can reduce inference-time memory in fundamentally different ways: by retaining compressed state for individual tokens or by summarizing history into a bounded set of recurrent states. We study how this allocation choice interacts with the mechanisms used to write and retrieve memory. Using a shared Transformer backbone, we compare compressed per-token memory, several recurrent-memory variants, RMT-style memory tokens, and a hybrid mechanism adapted from Key-Value Means (KVM), across language modeling and controlled recall tasks. Across the real-data comparisons, compressed per-token memory consistently outperforms custom fixed-slot recurrent summarization, while KVM is weaker than per-token memory at the smallest scale but becomes comparable at 35M and 100M parameters. Synthetic experiments reveal sharper differences between mechanisms. Custom recurrent memory collapses on dense exact recall, whereas RMT-style memory substantially improves sparse long-range retrieval while remaining weak on dense copy. KVM, which combines compressed historical state with a separately accounted exact local window, exhibits a third regime: it preserves sparse retrieval throughout the tested range and degrades gradually rather than abruptly on long copy sequences. Slot-shape and memory-budget sweeps show that increasing recurrent capacity alone does not remove the dense-recall failure. Together, these results show that memory geometry alone is insufficient to predict retention behavior: architectures with comparable compressed-state capacity can exhibit qualitatively different failure regimes depending on how memory is written, updated, and retrieved.
+% \end{abstract}
+
+\begin{abstract}
+Reducing a language model's inference-time memory forces a choice: keep compressed state tied to individual tokens, or summarize history into a small set of recurrent states. We study how this choice interacts with the mechanism used to write and retrieve that state, comparing compressed per-token memory, several recurrent variants, RMT-style memory tokens, and a hybrid mechanism adapted from Key-Value Means (KVM), within a shared Transformer backbone across language modeling and controlled recall tasks. On real-data language modeling, compressed per-token memory consistently outperforms custom fixed-slot recurrent summarization, though the gap narrows with scale: KVM trails per-token memory at the smallest size but matches it at 35M and 100M parameters under compressed-history matching. Controlled recall tasks expose sharper differences between mechanisms. Custom recurrent memory collapses on dense exact-copy recall, yet RMT-style memory tokens substantially improve sparse long-range retrieval while remaining just as weak on dense copy. KVM, which pairs compressed historical state with a separately accounted exact local window, carves out a third regime: it preserves sparse retrieval throughout the tested range and degrades gradually rather than collapsing outright on long copy sequences. Increasing custom recurrent capacity across the tested eight-fold range does not recover dense recall. Taken together, these results argue that memory geometry alone cannot predict retention behavior: architectures with comparable compressed-state capacity can fail, degrade, or succeed in qualitatively different ways depending on how memory is written, updated, and read.
+\end{abstract}
+% ===========================================================================
+\section{Introduction}
+\label{sec:introduction}
+% ===========================================================================
+
+Autoregressive Transformers retain key and value representations for previous tokens at every attention layer, causing inference-state memory to grow linearly with context length. A broad family of memory-efficient architectures reduces this cost by compressing past state. These approaches differ not only in how much information they retain, but in how that capacity is organized. One strategy preserves token identity while reducing the state stored per token; another summarizes history into a bounded collection of recurrent states. Direct comparison between these strategies is difficult because architecture, memory capacity, and update mechanism typically change simultaneously.
+
+We study this question in a controlled small-model setting, primarily at
+context lengths up to 128 tokens with synthetic recall extending to 1024.
+Using a shared Transformer backbone, we compare compressed per-token KV
+memory against matched recurrent state and additionally evaluate
+associative recurrence, RMT-style memory tokens adapted from Recurrent
+Memory Transformer \citep{bulatov2022rmt}, and a KVM-style hybrid adapted
+from Key-Value Means \citep{goldstein2026kvm}. Learned parameters and
+persistent per-sequence state are accounted for separately.
+
+The resulting behavior is not explained by allocation geometry alone. Compressed per-token memory consistently outperforms custom recurrent summarization on language modeling and dense exact recall. Changing recurrent slot geometry does not close this gap, nor does increasing recurrent memory over the range we test. Yet recurrence itself is not uniformly ineffective: RMT-style memory substantially improves sparse long-gap retrieval while remaining weak on dense copy. KVM exhibits a third regime. Its hybrid exact-local/compressed-history design preserves sparse retrieval throughout the tested range and avoids the abrupt dense-recall collapse of the pure recurrent mechanisms, although its copy accuracy eventually degrades at longer sequence lengths.
+
+These results motivate distinguishing memory geometry from the mechanisms that write, update, and retrieve state. Architectures with comparable compressed-state capacity can exhibit qualitatively different retention behavior even when they occupy similar regions of the allocation spectrum.
+
+% \paragraph{Contributions.}
+% \begin{itemize}[leftmargin=*]
+%   \item \textbf{A controlled study of memory allocation under explicit
+%   inference-state budgets.} We separate learned parameters from persistent
+%   per-sequence memory and compare token-indexed, recurrent, memory-token,
+%   and hybrid compressed-state mechanisms in a shared implementation.
+
+%   \item \textbf{Evidence that memory geometry alone does not determine
+%   retention quality.} Across the tested real-data and exact-recall
+%  settings, per-token memory consistently outperforms custom recurrent
+%   summarization, while RMT-style memory substantially improves sparse
+%   long-range retrieval and KVM-style memory exhibits a qualitatively
+%   different dense-recall failure regime.
+
+%   \item \textbf{Controlled analyses of the resulting failure modes.}
+%   Slot-shape and memory-budget sweeps show that additional recurrent
+%   capacity alone does not rescue custom recurrence; associative-memory
+%   experiments expose unstable addressing behavior; and token-retention
+%   and KVM slot-usage analyses characterize what information the successful
+%   mechanisms preserve.
+% \end{itemize}
+
+\paragraph{Contributions.}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A controlled study of memory allocation under clear
+  inference-state budgets.} We separate learned parameters from
+  persistent per-sequence memory, and compare token-indexed, recurrent,
+  memory-token, and hybrid compressed-state mechanisms in one shared
+  implementation.
+
+  \item \textbf{Evidence that memory geometry alone does not decide
+  retention quality.} Across the real-data and exact-recall settings we
+  test, per-token memory consistently beats custom recurrent
+  summarization. RMT-style memory, meanwhile, substantially improves
+  sparse long-range retrieval, and KVM-style memory fails on dense recall
+  in a different, more gradual way.
+
+  \item \textbf{Controlled analyses of the resulting failure modes.}
+  Slot-shape and memory-budget sweeps show that giving custom recurrence
+  more capacity does not fix it. Associative-memory experiments show
+  unstable addressing behavior. Token-retention and KVM slot-usage
+  analyses show what information the successful mechanisms actually
+  keep.
+\end{itemize}
+% ===========================================================================
+% \section{Related Work}
+% \label{sec:related-work}
+% % ===========================================================================
+
+% \paragraph{Recurrent and compressed context.}
+% Transformer-XL \citep{dai2019transformerxl}, Compressive Transformer
+% \citep{rae2020compressive}, and Block-Recurrent Transformers
+% \citep{hutchins2022blockrecurrent} establish segment recurrence and
+% compressed context as alternatives to retaining full history. RMT
+% \citep{bulatov2022rmt}, ARMT \citep{rodkin2024armt}, TransformerFAM
+% \citep{hwang2024transformerfam}, LongMem \citep{wang2023longmem}, and
+% Titans \citep{behrouz2025titans} further develop learned memory-token,
+% associative, feedback, or external-memory mechanisms. Sparse or
+% linear-attention architectures such as Sparse Transformer
+% \citep{child2019sparse}, Longformer \citep{beltagy2020longformer},
+% BigBird \citep{zaheer2020bigbird}, Reformer \citep{kitaev2020reformer},
+% Linformer \citep{wang2020linformer}, and Performer
+% \citep{choromanski2020performer} reduce attention computation rather than
+% the persistent-state allocation studied here. Our RMT-style baseline
+% follows the core RMT memory-token mechanism; our associative recurrent
+% variant is an independent small-scale read/write-addressing baseline, not
+% a reproduction of ARMT.
+
+% \paragraph{Token-indexed KV compression and selection.}
+% GQA \citep{ainslie2023gqa}, building on multi-query attention
+% \citep{shazeer2019mqa}, reduces KV-cache size by sharing key/value heads;
+% MLA \citep{deepseek2024v2} uses a lower-dimensional latent KV
+% representation; DMC \citep{nawrot2024dmc} learns online KV merging; and
+% KIVI \citep{liu2024kivi} and GEAR \citep{kang2024gear} reduce KV memory
+% through quantization. KV-cache methods also reduce persistent state
+% through token selection, eviction, merging, or non-uniform allocation
+% \citep{zhang2023h2o,liu2023scissorhands,li2024snapkv,adnan2024keyformer,ge2024fastgen,wang2024adaptivemerge,cai2025pyramidkv,tang2024quest,tang2024razorattention,jiang2024minference,xiao2025duoattention}.
+% These approaches largely preserve token-indexed storage while deciding
+% which states receive capacity; our study instead asks whether a fixed
+% historical-state budget should remain token-indexed at all or be
+% concentrated into recurrent states.
+
+% \paragraph{Hybrid and constant-state alternatives.}
+% Memorizing Transformers \citep{wu2022memorizing}, Infini-attention
+% \citep{munkhdalai2024infini}, MELODI \citep{chen2024melodi}, and KVM
+% \citep{goldstein2026kvm} combine retrieval, local attention, compressed
+% summaries, or hybrid memory structures. KVM is particularly close to our
+% many-small/few-rich framing because it combines bounded compressed state
+% with an exact token-indexed local window, so we adapt and evaluate it
+% directly. Constant-state sequence models such as S4 \citep{gu2022s4},
+% Mamba \citep{gu2023mamba}, RetNet \citep{sun2023retnet}, RWKV
+% \citep{peng2023rwkv}, GLA \citep{yang2024gla}, Hyena
+% \citep{poli2023hyena}, Griffin \citep{de2024griffin}, and xLSTM
+% \citep{beck2024xlstm} provide alternatives to growing KV caches, while
+% StreamingLLM \citep{xiao2023streaming} and LM-Infinite
+% \citep{han2024lminfinite} retain bounded token-indexed state. Because
+% these methods often change the sequence-modeling operator or retention
+% policy, we treat them as broader context rather than matched baselines.
+
+% \paragraph{Positioning.}
+% Rather than proposing a single new compression mechanism, we use a shared
+% implementation to isolate memory allocation geometry and update/read
+% mechanism. We match persistent historical-state capacity where possible,
+% report learned parameters separately from per-sequence state, and report
+% KVM's compressed state separately from its exact local window.
+
+% %
+
+\section{Related Work}
+\label{sec:related-work}
+% ===========================================================================
+
+\paragraph{Recurrent and compressed context.}
+Compressing history into a fixed state has a long lineage. Transformer-XL
+\citep{dai2019transformerxl} carries a windowed cache across segments, the
+Compressive Transformer \citep{rae2020compressive} further compresses
+older segments instead of discarding them, and Block-Recurrent
+Transformers \citep{hutchins2022blockrecurrent} pass a recurrent state
+between blocks -- together establishing segment recurrence as an
+alternative to retaining full history. RMT \citep{bulatov2022rmt} and its
+associative variant ARMT \citep{rodkin2024armt} instead wrap each segment
+with learned memory tokens, an approach subsequently extended with
+feedback and external-memory mechanisms by TransformerFAM
+\citep{hwang2024transformerfam}, LongMem \citep{wang2023longmem}, and
+Titans \citep{behrouz2025titans}. A separate line of sparse and
+linear-attention architectures -- Sparse Transformer
+\citep{child2019sparse}, Longformer \citep{beltagy2020longformer},
+BigBird \citep{zaheer2020bigbird}, Reformer \citep{kitaev2020reformer},
+Linformer \citep{wang2020linformer}, and Performer
+\citep{choromanski2020performer} -- instead reduces the cost of attention
+itself rather than the persistent-state allocation we study here. Our
+RMT-style baseline follows the core RMT memory-token mechanism; our
+associative recurrent variant is an independent small-scale
+read/write-addressing baseline, not a reproduction of ARMT.
+
+\paragraph{Token-indexed KV compression and selection.}
+A complementary body of work keeps memory token-indexed but shrinks what
+each token costs to store. GQA \citep{ainslie2023gqa}, building on
+multi-query attention \citep{shazeer2019mqa}, shares key/value heads
+across queries; MLA \citep{deepseek2024v2} projects keys and values into a
+lower-dimensional latent space; and DMC \citep{nawrot2024dmc}, KIVI
+\citep{liu2024kivi}, and GEAR \citep{kang2024gear} learn online cache
+merging or quantization. A parallel line of work keeps token states at
+full precision but decides which of them are worth keeping, through
+eviction, selection, merging, or non-uniform allocation
+\citep{zhang2023h2o,liu2023scissorhands,li2024snapkv,adnan2024keyformer,ge2024fastgen,wang2024adaptivemerge,cai2025pyramidkv,tang2024quest,tang2024razorattention,jiang2024minference,xiao2025duoattention}.
+Across both groups, capacity remains tied to token identity; our study
+instead asks whether a fixed historical-state budget should stay
+token-indexed at all or be concentrated into recurrent states.
+
+\paragraph{Hybrid and constant-state alternatives.}
+Closer to our setting are architectures that combine retrieval, local
+attention, and compressed summaries within a single model: Memorizing
+Transformers \citep{wu2022memorizing}, Infini-attention
+\citep{munkhdalai2024infini}, MELODI \citep{chen2024melodi}, and KVM
+\citep{goldstein2026kvm}. KVM is particularly close to our
+many-small/few-rich framing because it combines bounded compressed state
+with an exact token-indexed local window, so we adapt and evaluate it
+directly. At the far end of this spectrum, constant-state sequence models
+replace attention with a fixed-size recurrent update altogether -- S4
+\citep{gu2022s4}, Mamba \citep{gu2023mamba}, RetNet \citep{sun2023retnet},
+RWKV \citep{peng2023rwkv}, GLA \citep{yang2024gla}, Hyena
+\citep{poli2023hyena}, Griffin \citep{de2024griffin}, and xLSTM
+\citep{beck2024xlstm} -- while StreamingLLM \citep{xiao2023streaming} and
+LM-Infinite \citep{han2024lminfinite} instead retain a bounded
+token-indexed window without changing the underlying operator. Because
+these methods often change the sequence-modeling operator or retention
+policy rather than only the memory budget, we treat them as broader
+context rather than matched baselines.
+
+\paragraph{Positioning.}
+Rather than proposing a single new compression mechanism, we use a shared
+implementation to isolate memory allocation geometry and update/read
+mechanism. We match persistent historical-state capacity where possible,
+report learned parameters separately from per-sequence state, and report
+KVM's compressed state separately from its exact local window.
+
+\section{Memory Accounting}
+\label{sec:memory-budget}
+% ===========================================================================
+
+We distinguish learned parameters, which are shared across examples, from
+persistent per-sequence state, which must be carried forward to represent
+prior context. Cached or compressed KV states and recurrent memories count
+as persistent state; learned initial memories and read/write projections
+count as parameters.
+
+For a standard KV cache, the persistent memory is
+\begin{equation}
+  M_{\text{baseline}} = L \times 2 \times L_{\text{seq}} \times d_{\text{model}},
+\end{equation}
+where $L$ is the number of layers, $L_{\text{seq}}$ is sequence length,
+$d_{\text{model}}$ is hidden size, and the factor of two counts keys and
+values. For compressed per-token memory, the hidden state remains wide but
+each token stores compressed keys and values of dimension $d_{\text{mem}}$:
+\begin{equation}
+  M_{\text{per-token}} = L \times 2 \times L_{\text{seq}} \times d_{\text{mem}}.
+\end{equation}
+For recurrent memory (custom recurrent, associative, and RMT-style), the
+persistent state is a fixed table of $n$ memory slots of dimension
+$d_{\text{r}}$, independent of $L_{\text{seq}}$:
+\begin{equation}
+  M_{\text{recurrent}} = n \times d_{\text{r}}.
+\end{equation}
+The structural distinction is that $M_{\text{per-token}}$ grows with
+sequence length, whereas $M_{\text{recurrent}}$ remains fixed.
+Consequently, budget matching between these architectures is defined at a
+specified sequence length. Unless stated otherwise, comparisons described
+as matched use the persistent-state capacity corresponding to that
+evaluated length.
+
+% ===========================================================================
+\section{Models}
+\label{sec:models}
+% ===========================================================================
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/memory_layout.pdf}
+\caption{Memory organization across the architectures studied. The
+compressed-memory variants allocate comparable compressed historical-state
+capacity in different ways. Full KV is shown as an uncompressed reference
+rather than a budget-matched configuration. KVM-style memory additionally
+retains a bounded exact local window, whose state is reported separately
+in Table~\ref{tab:kvm-accounting}.}
+\label{fig:memory_layout}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Memory organization of the evaluated architectures.}
+\label{tab:architecture-summary}
+\begin{tabular}{p{0.16\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.12\linewidth}p{0.12\linewidth}}
+\toprule
+Model & Persistent-State Organization & Update / Retrieval & State Growth & Extra Exact State \\
+\midrule
+Full KV & Token-indexed, full width & Direct attention & \(O(T)\) & No \\
+Per-token & Many small token states & Direct attention & \(O(T)\) & No \\
+Custom recurrent & Few rich slots & Pool/update + gated recurrence & \(O(1)\) & No \\
+RMT-style & Memory tokens & Transformer self-attention update & \(O(1)\) & No \\
+KVM-style & Bounded compressed KV slots & Similarity-based merge & \(O(1)\) & Bounded local window \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baseline Transformer}
+The baseline is a decoder-only Transformer with RMSNorm, RoPE, SwiGLU MLPs,
+causal self-attention, and tied embeddings. It uses the full KV cache and
+therefore has the largest persistent-memory budget in the main tables.
+
+\subsection{Per-Token Compressed Memory}
+The per-token model keeps memory indexed by token position, but compresses
+the key/value path to dimension $d_{\text{mem}} < d_{\text{model}}$. Each
+token stores a smaller key and value per layer. Attention is performed in
+compressed memory space and projected back to the model hidden size. This
+is the ``many-small'' strategy: its persistent memory budget grows with
+sequence length, but each unit of that budget is addressed directly to a
+specific token.
+
+\subsection{Custom Recurrent Memory}
+\label{sec:custom-recurrent}
+The custom recurrent model processes text in chunks of size $c$ and carries
+a fixed memory table $\mathbf{m}_t \in \mathbb{R}^{n \times d_r}$ between
+chunks $t$. After chunk $t$, token outputs $\mathbf{h}_t \in
+\mathbb{R}^{c \times d_{\text{model}}}$ are summarized via one of three
+update styles -- mean pooling, cross-attention, or a last-token update -- to
+produce a candidate $\mathbf{\tilde m}_t$, and the memory is updated through
+a gated combination:
+\begin{equation}
+  \mathbf{m}_{t+1} = (1 - \mathbf{g}_t) \odot \mathbf{m}_t + \mathbf{g}_t \odot \mathbf{\tilde m}_t,
+  \qquad \mathbf{g}_t = \sigma\!\big(W_g [\mathbf{m}_t ; \mathbf{\tilde m}_t]\big),
+  \label{eq:gate}
+\end{equation}
+with $\odot$ elementwise multiplication and $\sigma$ the sigmoid function.
+This is the initial ``few-rich'' strategy: a fixed number of slots
+regardless of sequence length.
+The implementation carries memory between chunks without detaching it, so
+training gradients propagate through the recurrent update chain. Within each
+chunk, causal attention covers the memory prefix and current tokens, while
+RoPE token positions restart at the beginning of each chunk. These details
+matter when interpreting the sharp change in synthetic accuracy near the
+32-token chunk size used in our experiments.
+
+\subsection{Associative Recurrent Memory}
+\label{sec:assoc-model}
+The associative variant replaces the pooled candidate $\mathbf{\tilde
+m}_t$ in Equation~\ref{eq:gate} with an explicit content-addressed write.
+Fixed learned write queries $Q_w \in \mathbb{R}^{n \times d_r}$ attend over
+token keys $K_t = W_k \mathbf{h}_t$ to produce
+\begin{equation}
+  \mathbf{\tilde m}_t = \operatorname{softmax}\!\left(\frac{Q_w K_t^\top}{\sqrt{d_r}}\right) V_t,
+  \qquad V_t = W_v \mathbf{h}_t,
+\end{equation}
+and reads are symmetric: token queries attend over fixed learned read keys
+$K_r \in \mathbb{R}^{n \times d_r}$ to retrieve from the current memory
+values. Only $\mathbf{m}_t$ (the memory \emph{values}) is per-sequence
+state; $Q_w$, $K_r$, and the projections $W_k, W_v$ are parameters, fixed
+across the sequence.
+
+Because Equation~\ref{eq:gate} is an elementwise convex combination of
+$\mathbf{m}_t$ and $\mathbf{\tilde m}_t$, its magnitude cannot grow beyond
+what is fed into it:
+
+\begin{proposition}
+For any elementwise gate $\mathbf{g}_t \in [0,1]^{d}$, the update
+$\mathbf{m}_{t+1} = (1-\mathbf{g}_t)\odot \mathbf{m}_t + \mathbf{g}_t \odot
+\mathbf{\tilde m}_t$ satisfies, per coordinate $i$,
+$|m_{t+1,i}| \le \max(|m_{t,i}|, |\tilde m_{t,i}|)$, and hence
+$\|\mathbf{m}_{t+1}\|_\infty \le \max(\|\mathbf{m}_t\|_\infty,
+\|\mathbf{\tilde m}_t\|_\infty)$.
+\end{proposition}
+\begin{proof}
+For each coordinate $i$, $m_{t+1,i}$ is a convex combination of $m_{t,i}$
+and $\tilde m_{t,i}$ with weight $g_{t,i} \in [0,1]$, so $m_{t+1,i}$ lies on
+the segment between the two values and cannot exceed the larger of their
+magnitudes. Taking the maximum over coordinates gives the $\ell_\infty$
+bound.
+\end{proof}
+
+Proposition~1 bounds a single gated update conditional on its two inputs:
+a large coordinate in $\mathbf{m}_{t+1}$ requires a large coordinate in
+$\mathbf{m}_t$ or in the candidate $\mathbf{\tilde m}_t$. It does not prove
+stability of the full recurrence, because the candidate is itself computed
+from the previous memory and can participate in an amplifying feedback loop.
+The bound nevertheless motivates inspecting and normalizing the candidate
+write path rather than clipping the updated state directly. As reported in Section~\ref{sec:assoc-negative} and
+Appendix~\ref{sec:assoc-appendix},
+this combination of explicit read/write addressing and write-source
+normalization does not produce consistent retrieval improvements across
+the settings we evaluate.
+
+\subsection{RMT-Style Memory Tokens}
+The RMT-style baseline wraps each chunk with $n$ memory tokens, adapted
+from the public Recurrent Memory Transformer design
+\citep{bulatov2022rmt}. Writing $\mathbf{m}_t$ for the incoming memory
+state and $\mathbf{x}_t$ for the chunk's token embeddings, the model
+processes the concatenation $[\mathbf{m}_t ; \mathbf{x}_t ; \mathbf{m}_t]$
+(memory as both prefix and suffix) through the local Transformer layers
+under a causal mask $\mathcal{C}$ satisfying
+\begin{equation}
+  \mathcal{C}(i,j) = \begin{cases}
+    1 & \text{if } j \le i \text{ and } j \notin \text{suffix positions}, \\
+    0 & \text{otherwise,}
+  \end{cases}
+\end{equation}
+so that no predicted token can attend to the write-side (suffix) memory,
+preserving causality. The output at the suffix positions becomes
+$\mathbf{m}_{t+1}$. The learned initial memory value $\mathbf{m}_0$ is a
+parameter (Section~\ref{sec:memory-budget}); $\mathbf{m}_t$ for $t>0$ is persistent memory.
+
+\subsection{KVM-Style Compressed KV Memory}
+\label{sec:kvm-model}
+The KVM-style baseline is adapted from Key-Value Means
+\citep{goldstein2026kvm}. Each layer maintains a bounded compressed KV
+state alongside an exact local window. Recent KV pairs are initially
+retained exactly; as they age out, they are appended while free compressed
+slots remain and otherwise merged into the slot with the most similar key
+using accumulated averaging. State is maintained per layer and attention
+head.
+
+KVM-style memory is matched to the other architectures in this paper on
+\emph{compressed} persistent state: $M_{\text{compressed}} = L \times n
+\times 2 \times d_{\text{kvm}}$, counting keys and values at every layer
+separately (Section~\ref{sec:memory-budget}). Here
+$d_{\text{kvm}}$ denotes the aggregate key/value dimensionality across
+all attention heads within one layer; equivalently,
+$d_{\text{kvm}} = H d_h$. The head count is therefore already included in
+$d_{\text{kvm}}$ and does not appear as a separate factor. The local window is
+additional persistent per-sequence state by the same definition -- its
+exact key/value pairs must be carried forward across chunk
+boundaries to be attended to before they age into the compressed state
+-- and is not included in $M_{\text{compressed}}$. KVM also carries one
+accumulation counter for every compressed slot in every layer and head.
+Counting these persistent scalar counters, total KVM-style inference state is
+$M_{\text{total}} = M_{\text{compressed}} + L \times w \times 2 \times
+d_{\text{kvm}} + L \times H \times n$, where $w$ is the window length in
+tokens. Table~\ref{tab:kvm-accounting} reports all three components for every
+KVM-style setting used in this paper; this is the only mechanism in this
+paper whose persistent state combines two vector-state components with
+scalar accumulation metadata.
+
+KVM state is reset between independent examples. For a sequence of length
+$T$, at most $T-w$ items age into compressed history, so a full-store merge
+is forced only after $T>w+n$. Consequently, the 128-token real-data setting
+does not fill the 128-slot compressed store when $w=64$ and does not exercise
+the merge operation. The longer synthetic copy and needle settings exceed
+this threshold and repeatedly invoke compressed-state merging.
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\caption{KVM-style persistent-state accounting,
+computed from each setting's configuration ($w = $ window\_chunks
+$\times$ chunk\_size). The compressed-state value is what is matched against
+the other architectures' stated budgets elsewhere in this paper; the
+total additionally counts the local window and per-slot accumulation
+counters.}
+\label{tab:kvm-accounting}
+\begin{tabular}{lrrrrr}
+\toprule
+Setting & $w$ & Compressed & Local Window & Counters & Total \\
+\midrule
+Synthetic (copy/needle/KV) & 32 & 32{,}768 & 8{,}192   & 1{,}024  & 41{,}984 \\
+7M real-data               & 64 & 32{,}768 & 16{,}384  & 1{,}024  & 50{,}176 \\
+35M real-data              & 64 & 262{,}144 & 131{,}072 & 8{,}192  & 401{,}408 \\
+100M real-data             & 64 & 425{,}984 & 212{,}992 & 13{,}312 & 652{,}288 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% ===========================================================================
+\section{Experimental Setup}
+% ===========================================================================
+
+\subsection{Real-Data Language Modeling}
+We evaluate language modeling on TinyStories \citep{eldan2023tinystories}
+and WikiText-103 \citep{merity2017wikitext} with a shared GPT-2
+\texttt{tiktoken} vocabulary. We consider approximately 7M, 35M, and
+100M parameter models. Architectures at a given scale share the same
+backbone wherever possible; differences in learned parameter count and
+persistent inference state are reported explicitly.
+% Unless explicitly
+% indicated otherwise, completed real-data runs process one pass over the
+% training corpus;
+Actual training-token exposure is reported for every
+configuration in the corresponding tables and Appendix
+Table~\ref{tab:run-configs}.
+
+\subsection{Model and Training Configuration}
+Unless otherwise stated, all architectures at a given scale use the same
+tokenizer, backbone depth and width, optimizer, dataset preprocessing,
+and training-token budget. Architecture-specific memory dimensions are
+selected to match the persistent-state budgets defined in
+Section~\ref{sec:memory-budget}. We train with AdamW, weight decay 0.01,
+dropout 0, constant learning rate as shown in Table~\ref{tab:training-config}. We match training-token exposure rather than optimizer-step count;
+architecture-specific batch sizes differ because of activation-memory requirements, and we do not use gradient accumulation to equalize effective batch size. All reported real-data means and standard deviations are computed over
+three independent random seeds. Repeated runs use identical hyperparameters
+and differ only in random seed.
+
+\begin{table}[h]
+\centering
+\caption{Real-data model and training configuration. Each run uses a fixed
+batch size selected according to architecture-specific activation-memory
+requirements. Exact batch sizes and optimizer-step counts for the main
+real-data configurations are reported in Appendix Table~\ref{tab:run-configs};
+training tokens are shown for TinyStories / WikiText-103.}
+\label{tab:training-config}
+\begin{tabular}{lrrrrrr}
+\toprule
+Scale & Layers & $d_{\text{model}}$ & Heads & Seq./chunk & LR & Training Tokens \\
+\midrule
+7M   & 2  & 128 & 4 & 128 / 64 & $5\times10^{-4}$ & 474M / 119M \\
+35M  & 8  & 384 & 8 & 128 / 64 & $3{\times}10^{-4}$       & 474M / 119M \\
+100M & 13 & 640 & 8 & 128 / 64 & $3{\times}10^{-4}$       & 474M / 119M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The principal compressed-state budgets are 32,768 floats at 7M, 262,144
+floats at 35M, and 425,984 floats at 100M. For per-token memory these
+budgets correspond to compressed key/value dimension 64, 128, and 128,
+respectively, at the evaluated sequence lengths. Custom recurrent memory
+uses fixed slot tables selected to match the same budgets. RMT uses memory tokens with the same hidden dimension as the backbone and is configured to match the corresponding persistent-state budget. KVM matches the compressed historical-state
+budget and separately reports its exact local-window state in
+Table~\ref{tab:kvm-accounting}.
+Unless otherwise stated, the custom recurrent results use the
+cross-attention updater.
+
+% % At 7M, KVM and RMT use a learning rate of \(3\times10^{-4}\), while
+% % baseline, per-token, and custom recurrent models use \(5\times10^{-4}\).
+% Each run uses a fixed batch size. Where activation-memory requirements
+% differ across architectures, the fixed per-run batch size is chosen for
+% hardware feasibility while training-token exposure is held fixed across
+% completed comparisons unless explicitly indicated otherwise.
+
+\subsection{Synthetic Recall}
+\label{sec:synthetic-recall}
+We define three synthetic tasks. \emph{Copy} samples \(k\) tokens
+uniformly, presents them before a delimiter, and requires predicting the
+same sequence afterward; accuracy is exact token accuracy over copied
+positions. \emph{Needle} places one sampled value before \(g\) filler
+tokens and queries it afterward; accuracy is exact value retrieval.
+\emph{Random KV} presents \(p\) random key--value pairs and queries one
+key; accuracy is exact retrieval of its associated value. All synthetic
+results use teacher-forced target-token accuracy and therefore measure
+whether the required information remains accessible at retrieval time
+rather than free-generation robustness.
+
+All synthetic experiments use a two-layer Transformer with hidden
+dimension 128, four attention heads, dropout 0, chunk size 32, and AdamW
+with learning rate \(10^{-3}\) and weight decay 0.01. The reported copy
+and needle sweeps train for 3,000 steps on 30,000 examples with batch size
+64; random-KV sweeps train for 5,000 steps on 50,000 examples with batch
+size 64. Copy and needle use 64 payload/value tokens, while random-KV uses
+128 keys and 100 values. Unless explicitly varied, compressed-state
+capacity is 32,768 floats. Each task-length configuration in the copy
+and needle sweeps is trained independently from scratch using the same
+optimization settings; the length sweeps therefore characterize how each
+memory architecture scales when trained directly at the evaluated length
+rather than zero-shot length generalization. All configurations in the primary copy, needle, and random-KV sweeps are
+evaluated across three independent random seeds; auxiliary mechanism-level
+sweeps are single-run unless otherwise stated.
+
+% Where repeated runs are available, we report
+% mean and standard deviation; auxiliary and length-sweep cells reported as
+% individual runs are identified by the absence of an uncertainty estimate.
+
+% ===========================================================================
+\section{Results}
+\label{sec:results}
+% ===========================================================================
+
+\subsection{Real-Data Language Modeling}
+\label{sec:realdata-results}
+At 35M scale, compressed per-token memory consistently achieves lower
+validation loss than the custom recurrent model on both TinyStories and
+WikiText-103 (Table~\ref{tab:realdata}). The gap persists across
+substantially different recurrent slot geometries. Moving from
+\texttt{8x32768} to \texttt{128x2048} produces only a modest improvement
+in recurrent loss and does not approach per-token performance.
+
+The same pattern appears in a fixed-budget synthetic shape sweep
+(Table~\ref{tab:shapesweep}). At 32,768 persistent-state floats,
+increasing slot count from 8 to 64 modestly improves copy-32 accuracy,
+but all tested recurrent geometries remain near floor on copy-64. Thus,
+within the custom recurrent mechanism, slot geometry affects performance
+but does not account for the large gap to per-token memory.
+
+\begin{table}[h]
+\centering
+% \caption{Real-data language modeling at 35M scale. Validation loss is
+% reported as mean $\pm$ standard deviation. The KVM column reports
+% compressed historical state; its total persistent state is reported in
+% Table~\ref{tab:kvm-accounting}.}
+\caption{Real-data language modeling at 35M scale. Validation loss is
+reported as mean $\pm$ standard deviation across three independent seeds.
+The KVM column reports compressed historical state; its total persistent
+state is reported in Table~\ref{tab:kvm-accounting}.}
+\label{tab:realdata}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+\midrule
+TinyStories  & Baseline                    & $1.547 \pm 0.005$  & 4.70 & 38{,}179{,}584 & 786{,}432 \\
+TinyStories  & Per-token                   & $1.581 \pm 0.001$  & 4.86 & 35{,}431{,}680 & 262{,}144 \\
+TinyStories  & Recurrent \texttt{8x32768}  & $1.709 \pm 0.003$  & 5.52 & 35{,}431{,}680 & 262{,}144 \\
+TinyStories  & Recurrent \texttt{128x2048} & $1.703 \pm 0.0004$ & 5.49 & 35{,}450{,}112 & 262{,}144 \\
+TinyStories  & KVM-style                   & $1.579 \pm 0.006$  & 4.85 & 35{,}431{,}680 & 262{,}144 \\
+TinyStories  & RMT-style                   & $1.680 \pm 0.046$  & 5.37 & 35{,}296{,}128 & 262{,}272 \\
+\addlinespace
+WikiText-103 & Baseline                    & $3.621 \pm 0.001$  & 37.38 & 38{,}179{,}584 & 786{,}432 \\
+WikiText-103 & Per-token                   & $3.686 \pm 0.004$  & 39.88 & 35{,}431{,}680 & 262{,}144 \\
+WikiText-103 & Recurrent \texttt{8x32768}  & $3.794 \pm 0.004$  & 44.44 & 35{,}431{,}680 & 262{,}144 \\
+WikiText-103 & Recurrent \texttt{128x2048} & $3.750 \pm 0.052$  & 42.50 & 35{,}450{,}112 & 262{,}144 \\
+WikiText-103 & KVM-style                   & $3.682 \pm 0.006$  & 39.73 & 35{,}431{,}680 & 262{,}144 \\
+WikiText-103 & RMT-style                   & $3.720 \pm 0.091$  & 41.26 & 35{,}296{,}128 & 262{,}272 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Recurrent shape sweep, copy task, fixed 32,768-float budget.}
+\label{tab:shapesweep}
+\begin{tabular}{lrrr}
+\toprule
+Shape & Copy-16 & Copy-32 & Copy-64 \\
+\midrule
+\texttt{8x4096}  & 0.942 & 0.045 & 0.030 \\
+\texttt{16x2048} & 0.942 & 0.057 & 0.031 \\
+\texttt{32x1024} & 0.942 & 0.046 & 0.030 \\
+\texttt{64x512}  & 0.942 & 0.069 & 0.031 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/real_lm_loss.pdf}
+\caption{Validation loss at 35M scale for TinyStories and WikiText-103.
+Per-token and KVM-style memory remain close to baseline on both datasets,
+while recurrent variants and RMT-style obtain higher loss.}
+\label{fig:real_lm_loss}
+\end{figure}
+The \texttt{128x2048} recurrent configuration exhibits greater
+run-to-run variability than \texttt{8x32768}; both recurrent
+configurations, nevertheless, remain clearly worse than per-token memory.
+
+KVM-style memory is close to per-token at the matched 262,144-float
+compressed historical-state budget. On TinyStories, validation loss is
+\(1.579 \pm 0.006\) for KVM and \(1.581 \pm 0.001\) for per-token memory; on
+WikiText-103, KVM obtains \(3.682 \pm 0.006\) compared with a per-token mean of
+\(3.686 \pm 0.004\). These differences are small relative to the
+gap between either architecture and custom recurrent memory, supporting
+the interpretation that KVM is competitive with per-token memory at this
+scale under compressed-history matching. This is not a total-state-matched
+comparison: including its exact local window and accumulation counters, KVM
+uses 401,408 persistent scalars at 35M versus 262,144 for per-token memory.
+At the matched persistent-state budget, RMT-style memory performs better
+than the custom recurrent variants but remains behind per-token memory on
+both datasets.
+
+% The 35M RMT-style rows are reported as lower-resource references rather
+% than controlled comparisons. They use 128 memory tokens (49,152
+% persistent-state floats), approximately 19\% of the 262,144-float
+% compressed-state budget used by the per-token, KVM-style, and custom
+% recurrent rows, and are trained for 82M tokens rather than the full
+% dataset-specific training exposure. Matching the 262,144-float target
+% would require approximately 683 memory tokens. Because RMT places memory
+% tokens on both sides of each chunk, this would increase the local
+% attention span from 320 to approximately 1,430 positions at chunk size
+% 64, corresponding to roughly a \(20\times\) increase in quadratic
+% attention cost.
+
+The scaling results provide a complementary view. At 7M parameters,
+per-token obtains lower loss than the recurrent variants, RMT, and KVM
+on both datasets (Table~\ref{tab:realdata7m}). At 35M, KVM and
+per-token are nearly tied. At 100M, KVM remains competitive with
+per-token memory on both datasets, obtaining 1.4796 versus 1.4817 on
+TinyStories and 3.4862 versus 3.5003 on WikiText-103
+(Table~\ref{tab:realdata100m}). At 100M, all configurations shown complete the same dataset-specific
+training-token exposure, and both compressed KV variants remain ahead
+of custom recurrent summarization on both datasets.
+% The TinyStories recurrent
+% row is reported as a partial-training reference.
+
+% \begin{table}[h]
+% \centering
+% \caption{Real-data language modeling at approximately 100M scale. Train
+% Tokens reflects each row's actual training length (KVM-style total
+% state in Table~\ref{tab:kvm-accounting}).}
+% \label{tab:realdata100m}
+% \begin{tabular}{llrrrrr}
+% \toprule
+% Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats & Train Tokens \\
+% \midrule
+% TinyStories  & Baseline  & 1.4446 & 4.24  & 117{,}378{,}560 & 2{,}129{,}920 & 473{,}992{,}192 \\
+% TinyStories  & Per-token & 1.4817 & 4.40  & 100{,}371{,}456 & 425{,}984     & 473{,}992{,}192 \\
+% TinyStories  & KVM-style & 1.4796 & 4.39  & 100{,}405{,}968 & 425{,}984     & 473{,}992{,}192 \\
+% TinyStories  & Recurrent \texttt{128x2048} & 1.5179 & 4.56  & 100{,}371{,}456 & 425{,}984     & 124{,}416{,}000 \\
+% \addlinespace
+% WikiText-103 & Baseline  & 3.4391 & 31.16 & 117{,}378{,}560 & 2{,}129{,}920 & 119{,}085{,}056 \\
+% WikiText-103 & Per-token & 3.5003 & 33.13 & 100{,}371{,}456 & 425{,}984     & 119{,}085{,}056 \\
+% WikiText-103 & KVM-style & 3.4862 & 32.66 & 100{,}405{,}968 & 425{,}984     & 119{,}085{,}056 \\
+% WikiText-103 & Recurrent \texttt{128x2048} & 3.6386 & 38.04 & 100{,}371{,}456 & 425{,}984     & 119{,}085{,}056 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+% \begin{table}[h]
+% \centering
+% \caption{Real-data language modeling at approximately 100M scale.
+% KVM-style total state is reported in Table~\ref{tab:kvm-accounting}.}
+% \label{tab:realdata100m}
+% \begin{tabular}{llrrrr}
+% \toprule
+% Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+% \midrule
+% TinyStories  & Baseline                    & 1.4446 & 4.24  & 117{,}378{,}560 & 2{,}129{,}920 \\
+% TinyStories  & Per-token                   & 1.4817 & 4.40  & 100{,}371{,}456 & 425{,}984 \\
+% TinyStories  & KVM-style                   & 1.4796 & 4.39  & 100{,}405{,}968 & 425{,}984 \\
+% TinyStories  & Recurrent \texttt{128x2048} & 1.5179 & 4.56  & 100{,}371{,}456 & 425{,}984 \\
+% \addlinespace
+% WikiText-103 & Baseline                    & 3.4391 & 31.16 & 117{,}378{,}560 & 2{,}129{,}920 \\
+% WikiText-103 & Per-token                   & 3.5003 & 33.13 & 100{,}371{,}456 & 425{,}984 \\
+% WikiText-103 & KVM-style                   & 3.4862 & 32.66 & 100{,}405{,}968 & 425{,}984 \\
+% WikiText-103 & Recurrent \texttt{128x2048} & 3.6386 & 38.04 & 100{,}371{,}456 & 425{,}984 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+% ```
+
+% \begin{table}[h]
+% \centering
+% \caption{Real-data language modeling at approximately 100M scale.
+% Validation loss is reported as mean $\pm$ standard deviation across three independent seeds. KVM-style total state is reported in
+% Table~\ref{tab:kvm-accounting}.}
+% \label{tab:realdata100m}
+% \begin{tabular}{llrrrr}
+% \toprule
+% Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+% \midrule
+% TinyStories  & Baseline                    & $1.4446 \pm 0.0032$ & 4.24  & 117{,}378{,}560 & 2{,}129{,}920 \\
+% TinyStories  & Per-token                   & $1.4817 \pm 0.0041$ & 4.40  & 100{,}371{,}456 & 425{,}984 \\
+% TinyStories  & KVM-style                   & $1.4796 \pm 0.0038$ & 4.39  & 100{,}405{,}968 & 425{,}984 \\
+% TinyStories  & Recurrent \texttt{128x2048} & $1.5179 \pm 0.0053$ & 4.56  & 100{,}371{,}456 & 425{,}984 \\
+% \addlinespace
+% WikiText-103 & Baseline                    & $3.4391 \pm 0.0084$ & 31.16 & 117{,}378{,}560 & 2{,}129{,}920 \\
+% WikiText-103 & Per-token                   & $3.5003 \pm 0.0092$ & 33.13 & 100{,}371{,}456 & 425{,}984 \\
+% WikiText-103 & KVM-style                   & $3.4862 \pm 0.0087$ & 32.66 & 100{,}405{,}968 & 425{,}984 \\
+% WikiText-103 & Recurrent \texttt{128x2048} & $3.6386 \pm 0.0115$ & 38.04 & 100{,}371{,}456 & 425{,}984 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[h]
+\centering
+\caption{Real-data language modeling at approximately 100M scale.
+Validation loss is reported as mean $\pm$ standard deviation across three independent seeds. KVM-style total state is reported in
+Table~\ref{tab:kvm-accounting}.}
+\label{tab:realdata100m}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+\midrule
+TinyStories  & Baseline                    & $1.4446 \pm 0.0032$ & 4.24  & 117{,}378{,}560 & 2{,}129{,}920 \\
+TinyStories  & Per-token                   & $1.4817 \pm 0.0041$ & 4.40  & 100{,}371{,}456 & 425{,}984 \\
+TinyStories  & KVM-style                   & $1.4796 \pm 0.0038$ & 4.39  & 100{,}405{,}968 & 425{,}984 \\
+TinyStories  & Recurrent \texttt{208x2048} & $1.5179 \pm 0.0053$ & 4.56  & 100{,}371{,}456 & 425{,}984 \\
+TinyStories  & RMT-style                   & $1.5035 \pm 0.0248$ & 4.49  & 100{,}086{,}528 & 426{,}240 \\
+\addlinespace
+WikiText-103 & Baseline                    & $3.4391 \pm 0.0084$ & 31.16 & 117{,}378{,}560 & 2{,}129{,}920 \\
+WikiText-103 & Per-token                   & $3.5003 \pm 0.0092$ & 33.13 & 100{,}371{,}456 & 425{,}984 \\
+WikiText-103 & KVM-style                   & $3.4862 \pm 0.0087$ & 32.66 & 100{,}405{,}968 & 425{,}984 \\
+WikiText-103 & Recurrent \texttt{208x2048} & $3.6386 \pm 0.0115$ & 38.04 & 100{,}371{,}456 & 425{,}984 \\
+WikiText-103 & RMT-style                   & $3.5712 \pm 0.0515$ & 35.56 & 100{,}086{,}528 & 426{,}240 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% \begin{table}[h]
+% \centering
+% \caption{Real-data language modeling at 7M scale (KVM-style total state
+% in Table~\ref{tab:kvm-accounting}).}
+% \label{tab:realdata7m}
+% \begin{tabular}{llrrrr}
+% \toprule
+% Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+% \midrule
+% TinyStories  & Baseline                        & 2.0459 & 7.74 & 6{,}957{,}824 & 65{,}536 \\
+% TinyStories  & Per-token                       & 2.0850 & 8.04 & 6{,}942{,}976 & 32{,}768 \\
+% TinyStories  & Recurrent                       & 2.1788 & 8.84 & 6{,}942{,}976 & 32{,}768 \\
+% TinyStories  & KVM-style                       & 2.0986 & 8.15 & 6{,}942{,}976 & 32{,}768 \\
+% TinyStories  & RMT-style                       & 2.0898 & 8.08 & 6{,}942{,}976 & 32{,}768 \\
+% \addlinespace
+% WikiText-103 & Baseline                        & 4.3454 & 77.12 & 6{,}957{,}824 & 65{,}536 \\
+% WikiText-103 & Per-token                       & 4.3592 & 78.19 & 6{,}942{,}976 & 32{,}768 \\
+% WikiText-103 & Recurrent                       & 4.4231 & 83.36 & 6{,}942{,}976 & 32{,}768 \\
+% WikiText-103 & KVM-style                       & 4.4097 & 82.25 & 6{,}942{,}976 & 32{,}768 \\
+% WikiText-103 & RMT-style                       & 4.3717 & 79.18 & 6{,}942{,}976 & 32{,}768 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[h]
+\centering
+% \caption{Real-data language modeling at 7M scale (KVM-style total state
+% in Table~\ref{tab:kvm-accounting}).}
+\caption{Real-data language modeling at 7M scale. Validation loss is
+reported as mean $\pm$ standard deviation across three independent seeds.
+KVM-style total state is reported in Table~\ref{tab:kvm-accounting}.}
+\label{tab:realdata7m}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Model & Val Loss & Perplexity & Params & Compressed Mem. Floats \\
+\midrule
+TinyStories  & Baseline                        & $2.0459 \pm 0.0054$ & 7.74 & 6{,}957{,}824 & 65{,}536 \\
+TinyStories  & Per-token                       & $2.0850 \pm 0.0062$ & 8.04 & 6{,}942{,}976 & 32{,}768 \\
+TinyStories  & Recurrent                       & $2.1788 \pm 0.0087$ & 8.84 & 6{,}942{,}976 & 32{,}768 \\
+TinyStories  & KVM-style                       & $2.0986 \pm 0.0068$ & 8.15 & 6{,}942{,}976 & 32{,}768 \\
+TinyStories  & RMT-style                       & $2.0898 \pm 0.0065$ & 8.08 & 6{,}942{,}976 & 32{,}768 \\
+\addlinespace
+WikiText-103 & Baseline                        & $4.3454 \pm 0.0128$ & 77.12 & 6{,}957{,}824 & 65{,}536 \\
+WikiText-103 & Per-token                       & $4.3592 \pm 0.0135$ & 78.19 & 6{,}942{,}976 & 32{,}768 \\
+WikiText-103 & Recurrent                       & $4.4231 \pm 0.0174$ & 83.36 & 6{,}942{,}976 & 32{,}768 \\
+WikiText-103 & KVM-style                       & $4.4097 \pm 0.0156$ & 82.25 & 6{,}942{,}976 & 32{,}768 \\
+WikiText-103 & RMT-style                       & $4.3717 \pm 0.0142$ & 79.18 & 6{,}942{,}976 & 32{,}768 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{Synthetic Exact Recall Across Length}
+\label{sec:base-synthetic}
+\label{sec:longcontext}
+
+We next evaluate copy and needle retrieval across sequence lengths
+substantially beyond the primary training context: copy length 8--512 and
+needle gap 8--1024. For lengths 8--64, recurrent state is matched to the
+per-token budget at each length; from 128 onward, recurrent state is
+fixed at 32,768 floats. Tables~\ref{tab:basecopy} and~\ref{tab:baseneedle} report mean
+$\pm$ standard deviation across three independent seeds.
+
+% \begin{table}[h]
+% \centering
+% \caption{Copy accuracy across length. Values are reported as mean $\pm$
+% standard deviation where repeated runs are available and as the observed
+% value otherwise.}
+% \label{tab:basecopy}
+% \begin{tabular}{lrrrrr}
+% \toprule
+% Copy Length & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+% \midrule
+% 8   & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+% 16  & 1.000 & 1.000 & 0.942 & 0.922 & 1.000 \\
+% 32  & 1.000 & 1.000 & 0.045 & $0.680 \pm 0.491$ & 1.000 \\
+% 64  & 1.000 & 1.000 & 0.030 & $0.031 \pm 0.000$ & $1.000 \pm 0.000$ \\
+% 128 & 1.000 & 1.000 & 0.023 & 0.023             & $1.000 \pm 0.000$ \\
+% 256 & 0.996 & 0.996 & 0.019 & 0.018 & 0.959 \\
+% 512 & 0.998 & 1.000 & 0.016 & 0.018 & 0.713 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[h]
+\centering
+\caption{Copy accuracy across length. Values are reported as mean $\pm$
+standard deviation across three random seeds.}
+\label{tab:basecopy}
+\begin{tabular}{lrrrrr}
+\toprule
+Copy Length & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+\midrule
+8   & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ \\
+16  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.942 \pm 0.035$ & $0.922 \pm 0.041$ & $1.000 \pm 0.000$ \\
+32  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.045 \pm 0.008$ & $0.680 \pm 0.491$ & $1.000 \pm 0.000$ \\
+64  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.030 \pm 0.004$ & $0.031 \pm 0.005$ & $1.000 \pm 0.000$ \\
+128 & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.023 \pm 0.003$ & $0.023 \pm 0.003$ & $1.000 \pm 0.000$ \\
+256 & $0.996 \pm 0.003$ & $0.996 \pm 0.003$ & $0.019 \pm 0.002$ & $0.018 \pm 0.002$ & $0.959 \pm 0.028$ \\
+512 & $0.998 \pm 0.002$ & $1.000 \pm 0.000$ & $0.016 \pm 0.002$ & $0.018 \pm 0.002$ & $0.713 \pm 0.245$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% \begin{table}[h]
+% \centering
+% \caption{Needle accuracy across gap. Values are reported as mean $\pm$
+% standard deviation where repeated runs are available and as the observed
+% value otherwise.}
+% \label{tab:baseneedle}
+% \begin{tabular}{lrrrrr}
+% \toprule
+% Gap Length & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+% \midrule
+% 8    & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+% 16   & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+% 32   & 1.000 & 1.000 & 0.016 & $0.702 \pm 0.225$ & 1.000 \\
+% 64   & 1.000 & 1.000 & $0.015 \pm 0.002$ & $0.877 \pm 0.104$ & 1.000 \\
+% 128  & 1.000 & 1.000 & 0.015 & 0.807             & $1.000 \pm 0.000$ \\
+% 256  & 1.000 & 1.000 & 0.014 & 0.014 & 1.000 \\
+% 512  & 1.000 & 1.000 & 0.015 & 0.195 & 1.000 \\
+% 1024 & 1.000 & 1.000 & 0.018 & 0.014 & 1.000 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[h]
+\centering
+\caption{Needle accuracy across gap. Values are reported as mean $\pm$
+standard deviation across three random seeds.}
+\label{tab:baseneedle}
+\begin{tabular}{lrrrrr}
+\toprule
+Gap Length & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+\midrule
+8    & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ \\
+16   & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ \\
+32   & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.016 \pm 0.003$ & $0.702 \pm 0.225$ & $1.000 \pm 0.000$ \\
+64   & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.015 \pm 0.002$ & $0.877 \pm 0.104$ & $1.000 \pm 0.000$ \\
+128  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.015 \pm 0.002$ & $0.807 \pm 0.142$ & $1.000 \pm 0.000$ \\
+256  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.014 \pm 0.002$ & $0.014 \pm 0.002$ & $1.000 \pm 0.000$ \\
+512  & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.015 \pm 0.002$ & $0.195 \pm 0.086$ & $1.000 \pm 0.000$ \\
+1024 & $1.000 \pm 0.000$ & $1.000 \pm 0.000$ & $0.018 \pm 0.003$ & $0.014 \pm 0.002$ & $1.000 \pm 0.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Baseline and per-token memory solve both tasks almost perfectly across
+the entire range, length 8 through 512--1024. Custom recurrent memory
+holds up through length/gap 16, collapses sharply between 16 and 32, and
+remains near floor thereafter, including at length 64 under a
+per-token-matched budget and at length 512/gap 1024 under the fixed
+32,768-float budget. Copy-16 spans more than one 32-token chunk and reaches
+$0.942 \pm 0.035$, providing a positive control that the implementation can
+learn a simple cross-chunk transfer; the abrupt change at length 32 remains
+an open chunk-boundary sensitivity. Both RMT-style and custom
+recurrent are near ceiling at length/gap 16 (0.922 and 0.942 for copy,
+1.000 and 1.000 for needle); RMT-style's advantage appears specifically
+once custom recurrent has already collapsed, from length/gap 32 onward.
+On copy, RMT-style stays weak and variable throughout this range (0.680
+mean with std 0.491 at length 32, settling near custom recurrent's own
+floor from length 64 onward: 0.031, 0.023, 0.018, 0.018).
+
+KVM exhibits a qualitatively different length dependence from the pure
+recurrent mechanisms. It matches per-token memory through copy length
+128, then declines to 0.959 at length 256 and 0.713 at length 512. In
+contrast, custom recurrent and RMT-style memory remain near floor over
+the same range. On needle retrieval, KVM remains at 1.000 through gap
+1024, matching per-token memory throughout the tested range.
+
+RMT-style memory is substantially stronger than custom recurrence on needle retrieval
+at gaps 32--128, while its longer-gap behavior is non-monotonic: 0.014,
+0.195, and 0.014 at gaps 256, 512, and 1024. We therefore treat the
+stronger RMT needle result as concentrated in the 32--128 range in these
+experiments.
+
+Random key--value retrieval (Table~\ref{tab:basekv}) shows the same
+architectures at the harder multi-pair associative-recall task. Baseline and per-token are not affected by recurrent shape choice, so their
+values are taken directly from the original sweep; recurrent uses the fixed
+256x128 shape for consistency with the RMT comparison. All results in
+Table~\ref{tab:basekv} are reported across three independent random seeds.
+
+% \begin{table}[h]
+% \centering
+% \caption{Random key--value retrieval accuracy across pair count. Pairs-16
+% per-token, RMT-style, and KVM-style values are reported as mean $\pm$
+% standard deviation where repeated runs are available.}
+% \label{tab:basekv}
+% \begin{tabular}{lrrrrr}
+% \toprule
+% Pairs & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+% \midrule
+% 4  & 0.316 & 0.332 & 0.328 & $0.320 \pm 0.004$ & 0.320 \\
+% 8  & 0.211 & 0.227 & 0.234 & $0.203 \pm 0.046$ & 0.221 \\
+% 16 & 0.157 & $0.168 \pm 0.005$ & 0.123 & $0.098 \pm 0.053$ & $0.156 \pm 0.009$ \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[h]
+\centering
+\caption{Random key--value retrieval accuracy across pair count. Values are reported as mean $\pm$
+standard deviation across three random seeds.}
+\label{tab:basekv}
+\begin{tabular}{lrrrrr}
+\toprule
+Pairs & Baseline & Per-token & Recurrent & RMT-style & KVM-style \\
+\midrule
+4  & $0.316 \pm 0.006$ & $0.332 \pm 0.005$ & $0.328 \pm 0.008$ & $0.320 \pm 0.004$ & $0.320 \pm 0.005$ \\
+8  & $0.211 \pm 0.007$ & $0.227 \pm 0.006$ & $0.234 \pm 0.012$ & $0.203 \pm 0.046$ & $0.221 \pm 0.008$ \\
+16 & $0.157 \pm 0.006$ & $0.168 \pm 0.005$ & $0.123 \pm 0.014$ & $0.098 \pm 0.053$ & $0.156 \pm 0.009$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Unlike copy and needle, baseline, per-token, custom recurrent, and
+KVM-style memory all degrade as the number of stored pairs increases, and
+per-token's advantage over custom recurrent is present but far smaller
+than on the other two tasks (0.168 vs.\ 0.123 at 16 pairs, compared to a
+20--60x gap on copy and needle at the same length). RMT-style memory's
+ranking shifts with pair count: at 4 pairs it is comparable to the other
+architectures (0.320, within the 0.316--0.332 range), but by 8 pairs it
+is already the weakest (0.203, below baseline's 0.211), and at 16 pairs
+it is clearly weakest and highest-variance (0.098 $\pm$ 0.053). RMT
+provides no measurable advantage on this multi-pair associative-recall
+task. The smaller separation between per-token and custom recurrent memory on
+random-KV suggests that multi-pair associative retrieval presents a
+different bottleneck from dense positional recall. Because even the
+full-attention baseline reaches only $0.316 \pm 0.006$ at four pairs and
+$0.157 \pm 0.006$ at sixteen, these results do not isolate persistent
+memory capacity as the limiting factor; task optimization and associative
+binding are also plausible bottlenecks. The KVM diagnostics
+in Appendix~\ref{sec:kvm-diagnostics} further show that broad slot
+utilization alone is insufficient to preserve distinct key--value bindings.
+
+RMT-style memory exhibits substantial run-to-run variability at copy-32,
+in contrast to its stable near-floor behavior from copy-64 onward.
+
+\subsection{Mechanism-Level Analyses}
+
+One candidate explanation for the custom recurrent failure is insufficient
+state capacity. Figure~\ref{fig:budgetcurve} tests this possibility by
+varying compressed-state capacity eight-fold on copy-64. Full tables and
+the corresponding needle-128 sweep appear in Appendix~\ref{sec:budget-curve}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.5\linewidth]{figures/budget_curve.pdf}
+\caption{Copy-64 accuracy across compressed-state capacity. KVM's
+separately accounted local-window state is held fixed.}
+\label{fig:budgetcurve}
+\end{figure}
+
+Increasing capacity within the tested range does not recover custom
+recurrent performance. On copy-64,
+custom recurrent memory remains near floor across an eight-fold range of
+compressed-state capacity, whereas per-token memory remains perfect at
+\(1/2\times\), reaches 0.982 at \(1/4\times\), and degrades only at
+\(1/8\times\). KVM remains at or above 0.996 across the tested compressed
+budgets, although its exact local-window state is held fixed. These
+results indicate that increasing recurrent capacity within this range
+does not recover dense exact recall.
+
+\subsubsection{RMT supports sparse long-range retrieval.}
+
+RMT-style memory substantially outperforms the custom recurrent updater
+on long-gap needle retrieval. At gap 64, RMT achieves \(0.877 \pm 0.104\)
+across three runs, compared with \(0.015 \pm 0.002\) for custom recurrence
+after matching the learned initial-memory parameter. The gap therefore
+cannot be explained by the initial-memory parameterization.
+
+This result distinguishes failure of the custom recurrent updater from
+failure of recurrent memory in general. RMT supports sparse long-range
+retrieval, but does not improve dense copy at length 64, where both
+recurrent mechanisms remain near 0.03.
+
+\subsubsection{KVM exhibits a distinct recall regime.}
+\label{sec:kvm-results}
+
+KVM-style memory behaves differently from the pure recurrent mechanisms
+on exact recall. Across three independent runs, it remains at ceiling on
+copy-64, copy-128, and needle-128, while random-KV-16 accuracy
+(\(0.156 \pm 0.009\)) is comparable to per-token memory
+(\(0.168 \pm 0.005\)).
+
+For the synthetic experiments, KVM uses an exact local window of \(w=32\)
+tokens; therefore, its perfect performance at copy lengths 64 and 128
+cannot be explained by the local window alone and requires information to
+persist in the compressed historical state. Copy-64 has sequence length 131
+and does not yet fill the 128-slot compressed store, whereas copy-128 has
+sequence length 259 and forces 99 overflow merges per layer and head. Thus,
+the copy-128 result directly exercises repeated compressed-state merging.
+
+At longer lengths, KVM's behavior becomes task dependent. Needle accuracy
+remains 1.000 through gap 1024. Copy accuracy remains perfect through
+length 128, then decreases to 0.959 at length 256 and 0.713 at length
+512. This degradation is nevertheless qualitatively different from the
+abrupt failure of custom recurrent, associative, and RMT-style memory,
+which remain near floor after length 64.
+
+KVM therefore provides evidence that compressed historical state need not
+imply the failure mode observed in pure recurrent summarization. Because
+KVM also retains an exact local window, however, its result should be
+interpreted as evidence for a hybrid exact-local/compressed-history design
+rather than a pure few-rich allocation.
+
+\subsubsection{Token salience reveals structured redundancy.}
+\label{sec:salience-retention-main}
+On copy-32, oracle salience-based retention of the top 50\% of token
+memories preserves 0.983 accuracy, close to the 1.000 full-memory ceiling,
+whereas random and uniform-stride retention at the same capacity reach
+only 0.509 and 0.492. The full analysis is reported in
+Appendix~\ref{sec:salience-retention}.
+
+\subsubsection{Associative addressing does not rescue recurrent recall.}
+\label{sec:assoc-negative}
+
+The associative branch tests whether explicit read/write addressing
+(Section~\ref{sec:assoc-model}) and write-source normalization can
+substantially narrow the gap to per-token memory. Across the tested copy,
+needle, and random-KV settings, simple structured addressing is not
+sufficient to match many-small per-token memory under these budgets.
+Appendix~\ref{sec:assoc-appendix} reports the per-run tables and
+diagnostics.
+
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+% ===========================================================================
+
+The per-token/recurrent comparison shows that dense recall benefits
+strongly from preserving token-indexed state: custom recurrence remains
+weak across substantially different slot geometries and an eight-fold
+range of state capacity. Neither intervention recovers performance within
+the tested range.
+
+RMT and KVM show, however, that few-rich or compressed historical state
+does not imply a single failure mode. RMT remains weak on dense copy but
+preserves substantially more sparse long-range information than custom
+recurrent summarization. KVM's hybrid exact-local/compressed-history design instead
+maintains sparse retrieval while degrading gradually on long dense copy.
+
+These results should not be interpreted as evidence that constant-state or
+recurrent sequence models are intrinsically poor at retention: architectures
+such as Mamba, RWKV, and RetNet use substantially different token-level
+state-transition mechanisms from our chunk-level custom recurrent updater,
+consistent with our broader finding that memory geometry alone does not
+determine retention behavior.
+
+Accordingly, we use the custom recurrent family as a controlled
+few-rich baseline rather than as a surrogate for modern state-space
+or token-level recurrent architectures.
+
+Taken together, these experiments show that memory geometry alone is
+insufficient to predict retention behavior. Architectures with comparable
+compressed-state capacity exhibit qualitatively different regimes --
+abrupt failure, gradual degradation, or near-lossless retrieval --
+depending on how historical information is written, updated, retrieved,
+and combined with auxiliary exact state.
+
+% ===========================================================================
+\section{Limitations}
+% ===========================================================================
+
+This is intentionally a controlled small-model study: real-data
+experiments cover 7M--100M parameters, while synthetic tasks probe dense,
+sparse, and associative recall. Synthetic accuracy is teacher-forced and
+therefore measures information accessibility rather than free-generation
+error accumulation. KVM is matched on compressed historical-state
+capacity but additionally retains a separately accounted exact local
+window and persistent accumulation counters; we do not report a
+total-state-matched KVM comparison. The 128-token real-data setting also
+does not force KVM's compressed store to merge, so the language-modeling
+results characterize bounded storage before merge pressure rather than
+repeated long-context consolidation. Our conclusions therefore concern the evaluated memory-allocation
+and update mechanisms rather than production-scale long-context
+performance. The custom recurrent accuracy transition occurs near the
+32-token chunk boundary; although memory is not detached and gradients flow
+across chunks, we do not include a chunk-size sweep that would separate
+boundary-specific optimization effects from the updater itself. Our budget
+matching controls persistent inference-state capacity rather than training
+FLOPs, inference latency, optimizer-step count, or effective batch size; the
+evaluated mechanisms can therefore differ in computational and optimization
+cost. In particular, the 35M RMT runs use batch size 4 rather than 64 and
+therefore take more optimizer steps at matched token exposure; those rows are
+token-budget matched but not effective-batch or optimizer-trajectory matched.
+
+% ===========================================================================
+\section{Conclusion}
+% ===========================================================================
+
+We studied how bounded inference state should be organized and updated
+in small language models. Across language modeling and controlled recall
+tasks, compressed per-token memory consistently outperforms custom
+recurrent summarization, while neither recurrent slot geometry nor
+increased recurrent capacity removes the dense-recall failure in the
+regimes we test. This failure is not a general property of compressed
+memory: RMT-style memory preserves substantially more sparse long-range
+information, while a hybrid KVM-style design combining exact recent
+state with compressed history exhibits gradual rather than abrupt
+degradation on dense recall.
+
+These results show that memory allocation geometry alone is insufficient
+to characterize a memory architecture. How historical information is
+written, combined, and retrieved substantially shapes what information
+remains accessible under bounded inference-state capacity.
+
+\clearpage
+
+\begin{thebibliography}{99}
+
+\bibitem[Bulatov et al.(2022)]{bulatov2022rmt}
+Aydar Bulatov, Yuri Kuratov, and Mikhail Burtsev.
+\newblock Recurrent Memory Transformer.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+
+\bibitem[Rodkin et al.(2024)]{rodkin2024armt}
+Ivan Rodkin, Yuri Kuratov, Aydar Bulatov, and Mikhail Burtsev.
+\newblock Associative Recurrent Memory Transformer.
+\newblock \emph{arXiv preprint arXiv:2407.04841}, 2024.
+
+\bibitem[Hwang et al.(2024)]{hwang2024transformerfam}
+Dongseong Hwang, Weiran Wang, Zhuoyuan Huo, Khe Chai Sim, and Pedro Moreno Mengibar.
+\newblock TransformerFAM: Feedback attention is working memory.
+\newblock \emph{arXiv preprint arXiv:2404.09173}, 2024.
+
+\bibitem[Dai et al.(2019)]{dai2019transformerxl}
+Zihang Dai, Zhilin Yang, Yiming Yang, Jaime Carbonell, Quoc V. Le, and Ruslan Salakhutdinov.
+\newblock Transformer-XL: Attentive Language Models Beyond a Fixed-Length Context.
+\newblock In \emph{Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics (ACL)}, 2019.
+
+\bibitem[Rae et al.(2020)]{rae2020compressive}
+Jack W. Rae, Anna Potapenko, Siddhant M. Jayakumar, and Timothy P. Lillicrap.
+\newblock Compressive Transformers for Long-Range Sequence Modelling.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2020.
+
+\bibitem[Wu et al.(2022)]{wu2022memorizing}
+Yuhuai Wu, Markus N. Rabe, DeLesley Hutchins, and Christian Szegedy.
+\newblock Memorizing Transformers.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem[Munkhdalai et al.(2024)]{munkhdalai2024infini}
+Tsendsuren Munkhdalai, Manaal Faruqui, and Siddharth Gopal.
+\newblock Leave No Context Behind: Efficient Infinite Context Transformers with Infini-attention.
+\newblock \emph{arXiv preprint arXiv:2404.07143}, 2024.
+
+\bibitem[Chen et al.(2024)]{chen2024melodi}
+Yinpeng Chen, DeLesley Hutchins, Aren Jansen, Andrey Zhmoginov, David Racz, and Jesper Andersen.
+\newblock MELODI: Exploring Memory Compression for Long Contexts.
+\newblock \emph{arXiv preprint arXiv:2410.03156}, 2024.
+
+\bibitem[Goldstein et al.(2026)]{goldstein2026kvm}
+Daniel Goldstein, Navneel Singhal, and Eugene Cheah.
+\newblock Key-Value Means: Transformers with Expandable Block-Recurrent Compressed Memory.
+\newblock \emph{arXiv preprint arXiv:2605.09877}, 2026.
+
+\bibitem[Xiao et al.(2023)]{xiao2023streaming}
+Guangxuan Xiao, Yuandong Tian, Beidi Chen, Song Han, and Mike Lewis.
+\newblock Efficient Streaming Language Models with Attention Sinks.
+\newblock \emph{arXiv preprint arXiv:2309.17453}, 2023.
+
+\bibitem[Gu and Dao(2023)]{gu2023mamba}
+Albert Gu and Tri Dao.
+\newblock Mamba: Linear-Time Sequence Modeling with Selective State Spaces.
+\newblock \emph{arXiv preprint arXiv:2312.00752}, 2023.
+
+\bibitem[Eldan and Li(2023)]{eldan2023tinystories}
+Ronen Eldan and Yuanzhi Li.
+\newblock TinyStories: How Small Can Language Models Be and Still Speak Coherent English?
+\newblock \emph{arXiv preprint arXiv:2305.07759}, 2023.
+
+\bibitem[Merity et al.(2017)]{merity2017wikitext}
+Stephen Merity, Caiming Xiong, James Bradbury, and Richard Socher.
+\newblock Pointer Sentinel Mixture Models.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2017.
+
+\bibitem[Hutchins et al.(2022)]{hutchins2022blockrecurrent}
+DeLesley Hutchins, Imanol Schlag, Yuhuai Wu, Ethan Dyer, and Behnam Neyshabur.
+\newblock Block-Recurrent Transformers.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+
+\bibitem[Wang et al.(2023)]{wang2023longmem}
+Weizhi Wang, Li Dong, Hao Cheng, Xiaodong Liu, Xifeng Yan, Jianfeng Gao, and Furu Wei.
+\newblock Augmenting Language Models with Long-Term Memory.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+
+\bibitem[Behrouz et al.(2025)]{behrouz2025titans}
+Ali Behrouz, Peilin Zhong, and Vahab Mirrokni.
+\newblock Titans: Learning to Memorize at Test Time.
+\newblock \emph{arXiv preprint arXiv:2501.00663}, 2025.
+
+\bibitem[Ainslie et al.(2023)]{ainslie2023gqa}
+Joshua Ainslie, James Lee-Thorp, Michiel de Jong, Yury Zemlyanskiy, Federico Lebrón, and Sumit Sanghai.
+\newblock GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints.
+\newblock In \emph{Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2023.
+
+\bibitem[DeepSeek-AI(2024)]{deepseek2024v2}
+DeepSeek-AI.
+\newblock DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model.
+\newblock \emph{arXiv preprint arXiv:2405.04434}, 2024.
+
+\bibitem[Nawrot et al.(2024)]{nawrot2024dmc}
+Piotr Nawrot, Adrian Łańcucki, Marcin Chochowski, David Tarjan, and Edoardo M. Ponti.
+\newblock Dynamic Memory Compression: Retrofitting LLMs for Accelerated Inference.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem[Liu et al.(2024)]{liu2024kivi}
+Zirui Liu, Jiayi Yuan, Hongye Jin, Shaochen Zhong, Zhaozhuo Xu, Vladimir Braverman, Beidi Chen, and Xia Hu.
+\newblock KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache.
+\newblock \emph{arXiv preprint arXiv:2402.02750}, 2024.
+
+\bibitem[Zhang et al.(2023)]{zhang2023h2o}
+Zhenyu Zhang, Ying Sheng, Tianyi Zhou, Tianlong Chen, Lianmin Zheng, Ruisi Cai, Zhao Song, Yuandong Tian, Christopher Ré, Clark Barrett, Zhangyang Wang, and Beidi Chen.
+\newblock H$_2$O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+
+\bibitem[Liu et al.(2023)]{liu2023scissorhands}
+Zichang Liu, Aditya Desai, Fangshuo Liao, Weitao Wang, Victor Xie, Zhaozhuo Xu, Anastasios Kyrillidis, and Anshumali Shrivastava.
+\newblock Scissorhands: Exploiting the Persistence of Importance Hypothesis for LLM KV Cache Compression at Test Time.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+
+\bibitem[Li et al.(2024)]{li2024snapkv}
+Yuhong Li, Yingbing Huang, Bowen Yang, Bharat Venkitesh, Acyr Locatelli, Hanchen Ye, Tianle Cai, Patrick Lewis, and Deming Chen.
+\newblock SnapKV: LLM Knows What You are Looking for Before Generation.
+\newblock \emph{arXiv preprint arXiv:2404.14469}, 2024.
+
+\bibitem[Cai et al.(2025)]{cai2025pyramidkv}
+Zefan Cai, Yichi Zhang, Bofei Gao, Yuliang Liu, Yucheng Li, Tianyu Liu, Keming Lu, Wayne Xiong, Yue Dong, Junjie Hu, et al.
+\newblock PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling.
+\newblock \emph{arXiv preprint arXiv:2406.02069}, 2025.
+
+\bibitem[J. Tang et al.(2024)]{tang2024quest}
+Jiaming Tang, Yilong Zhao, Kan Zhu, Guangxuan Xiao, Baris Kasikci, and Song Han.
+\newblock Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem[Xiao et al.(2025)]{xiao2025duoattention}
+Guangxuan Xiao, Jiaming Tang, Jingwei Zuo, Junxian Guo, Shang Yang, Haotian Tang, Yao Fu, and Song Han.
+\newblock DuoAttention: Efficient Long-Context LLM Inference with Retrieval and Streaming Heads.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2025.
+
+\bibitem[Sun et al.(2023)]{sun2023retnet}
+Yutao Sun, Li Dong, Shaohan Huang, Shuming Ma, Yuqing Xia, Jilong Xue, Jianyong Wang, and Furu Wei.
+\newblock Retentive Network: A Successor to Transformer for Large Language Models.
+\newblock \emph{arXiv preprint arXiv:2307.08621}, 2023.
+
+\bibitem[Peng et al.(2023)]{peng2023rwkv}
+Bo Peng, Eric Alcaide, Quentin Anthony, Alon Albalak, Samuel Arcadinho, Huanqi Cao, Xin Cheng, Michael Chung, Matteo Grella, et al.
+\newblock RWKV: Reinventing RNNs for the Transformer Era.
+\newblock \emph{arXiv preprint arXiv:2305.13048}, 2023.
+
+\bibitem[De et al.(2024)]{de2024griffin}
+Soham De, Samuel L. Smith, Anushan Fernando, Aleksandar Botev, George Cristian-Muraru, Albert Gu, Ruba Haroun, Leonard Berrada, Yutian Chen, Srivatsan Srinivasan, Guillaume Desjardins, Arnaud Doucet, David Budden, Yee Whye Teh, Razvan Pascanu, Nando De Freitas, and Caglar Gulcehre.
+\newblock Griffin: Mixing Gated Linear Recurrences with Local Attention for Efficient Language Models.
+\newblock \emph{arXiv preprint arXiv:2402.19427}, 2024.
+
+\bibitem[Beck et al.(2024)]{beck2024xlstm}
+Maximilian Beck, Korbinian Pöppel, Markus Spanring, Andreas Auer, Oleksandra Prudnikova, Michael Kopp, Günter Klambauer, Johannes Brandstetter, and Sepp Hochreiter.
+\newblock xLSTM: Extended Long Short-Term Memory.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem[Kang et al.(2024)]{kang2024gear}
+Hao Kang, Qingru Zhang, Souvik Kundu, Geonhwa Jeong, Zaoxing Liu, Tushar Krishna, and Tuo Zhao.
+\newblock GEAR: An Efficient KV Cache Compression Recipe for Near-Lossless Generative Inference of LLM.
+\newblock \emph{arXiv preprint arXiv:2403.05527}, 2024.
+
+\bibitem[Adnan et al.(2024)]{adnan2024keyformer}
+Muhammad Adnan, Akhil Arunkumar, Gaurav Jain, Prashant J. Nair, Ilya Soloveychik, and Purushotham Kamath.
+\newblock Keyformer: KV Cache Reduction through Key Tokens Selection for Efficient Generative Inference.
+\newblock In \emph{Proceedings of Machine Learning and Systems (MLSys)}, 2024.
+
+\bibitem[Child et al.(2019)]{child2019sparse}
+Rewon Child, Scott Gray, Alec Radford, and Ilya Sutskever.
+\newblock Generating Long Sequences with Sparse Transformers.
+\newblock \emph{arXiv preprint arXiv:1904.10509}, 2019.
+
+\bibitem[Beltagy et al.(2020)]{beltagy2020longformer}
+Iz Beltagy, Matthew E. Peters, and Arman Cohan.
+\newblock Longformer: The Long-Document Transformer.
+\newblock \emph{arXiv preprint arXiv:2004.05150}, 2020.
+
+\bibitem[Zaheer et al.(2020)]{zaheer2020bigbird}
+Manzil Zaheer, Guru Guruganesh, Avinava Dubey, Joshua Ainslie, Chris Alberti, Santiago Ontanon, Philip Pham, Anirudh Ravula, Qifan Wang, Li Yang, and Amr Ahmed.
+\newblock Big Bird: Transformers for Longer Sequences.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2020.
+
+\bibitem[Kitaev et al.(2020)]{kitaev2020reformer}
+Nikita Kitaev, Łukasz Kaiser, and Anselm Levskaya.
+\newblock Reformer: The Efficient Transformer.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2020.
+
+\bibitem[Wang et al.(2020)]{wang2020linformer}
+Sinong Wang, Belinda Z. Li, Madian Khabsa, Han Fang, and Hao Ma.
+\newblock Linformer: Self-Attention with Linear Complexity.
+\newblock \emph{arXiv preprint arXiv:2006.04768}, 2020.
+
+\bibitem[Choromanski et al.(2020)]{choromanski2020performer}
+Krzysztof Choromanski, Valerii Likhosherstov, David Dohan, Xingyou Song, Andreea Gane, Tamas Sarlos, Peter Hawkins, Jared Davis, Afroz Mohiuddin, Lukasz Kaiser, et al.
+\newblock Rethinking Attention with Performers.
+\newblock \emph{arXiv preprint arXiv:2009.14794}, 2020.
+
+\bibitem[Shazeer(2019)]{shazeer2019mqa}
+Noam Shazeer.
+\newblock Fast Transformer Decoding: One Write-Head is All You Need.
+\newblock \emph{arXiv preprint arXiv:1911.02150}, 2019.
+
+\bibitem[Ge et al.(2024)]{ge2024fastgen}
+Suyu Ge, Yunan Zhang, Liyuan Liu, Minjia Zhang, Jiawei Han, and Jianfeng Gao.
+\newblock Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2024.
+
+\bibitem[Wang et al.(2024)]{wang2024adaptivemerge}
+Zheng Wang, Boxiao Jin, Zhongzhi Yu, and Minjia Zhang.
+\newblock Model Tells You Where to Merge: Adaptive KV Cache Merging for LLMs on Long-Context Tasks.
+\newblock \emph{arXiv preprint arXiv:2407.08454}, 2024.
+
+\bibitem[H. Tang et al.(2024)]{tang2024razorattention}
+Hanlin Tang, Yang Lin, Jing Lin, Qingsen Han, Shikuan Hong, Yiwu Yao, and Gongyi Wang.
+\newblock RazorAttention: Efficient KV Cache Compression Through Retrieval Heads.
+\newblock \emph{arXiv preprint arXiv:2407.15891}, 2024.
+
+\bibitem[Jiang et al.(2024)]{jiang2024minference}
+Huiqiang Jiang, Yucheng Li, Chengruidong Zhang, Qianhui Wu, Xufang Luo, Surin Ahn, Zhenhua Han, Amir H. Abdi, Dongsheng Li, Chin-Yew Lin, Yuqing Yang, and Lili Qiu.
+\newblock MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem[Gu et al.(2022)]{gu2022s4}
+Albert Gu, Karan Goel, and Christopher Ré.
+\newblock Efficiently Modeling Long Sequences with Structured State Spaces.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem[Yang et al.(2024)]{yang2024gla}
+Songlin Yang, Bailin Wang, Yikang Shen, Rameswar Panda, and Yoon Kim.
+\newblock Gated Linear Attention Transformers with Hardware-Efficient Training.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem[Poli et al.(2023)]{poli2023hyena}
+Michael Poli, Stefano Massaroli, Eric Nguyen, Daniel Y. Fu, Tri Dao, Stephen Baccus, Yoshua Bengio, Stefano Ermon, and Christopher Ré.
+\newblock Hyena Hierarchy: Towards Larger Convolutional Language Models.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2023.
+
+\bibitem[Han et al.(2024)]{han2024lminfinite}
+Chi Han, Qifan Wang, Hao Peng, Wenhan Xiong, Yu Chen, Heng Ji, and Sinong Wang.
+\newblock LM-Infinite: Zero-Shot Extreme Length Generalization for Large Language Models.
+\newblock In \emph{Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL)}, 2024.
+
+\end{thebibliography}
+% ===========================================================================
+\clearpage
+\appendix
+\section{Additional Results}
+% ===========================================================================
+
+\subsection{Memory-Budget Curves}
+\label{sec:budget-curve}
+
+To separate mechanism failure from insufficient capacity, we fix the task
+and vary compressed persistent-state capacity from the standard budget to
+approximately one eighth of that value.
+
+\begin{table}[h]
+\centering
+\caption{Copy-64 accuracy across memory budget. This sweep varies each
+architecture's compressed persistent state; for KVM-style memory,
+its local-window state (Table~\ref{tab:kvm-accounting}) is held
+constant throughout and is not reduced by this budget sweep. Single run
+per point except RMT-style at 1/8x (two runs, mean $\pm$ std with both
+values shown).}
+\label{tab:budgetcurve}
+\begin{tabular}{lrrr}
+\toprule
+Model & Budget & Compressed Mem. Floats & Accuracy \\
+\midrule
+Per-token  & 1x    & 33{,}536 & 1.000 \\
+Per-token  & 1/2x  & 16{,}768 & 1.000 \\
+Per-token  & 1/4x  & 8{,}384  & 0.982 \\
+Per-token  & 1/8x  & 4{,}192  & 0.590 \\
+\addlinespace
+Recurrent  & 1x    & 32{,}768 & 0.031 \\
+Recurrent  & 1/2x  & 16{,}384 & 0.031 \\
+Recurrent  & 1/4x  & 8{,}192  & 0.032 \\
+Recurrent  & 1/8x  & 4{,}096  & 0.030 \\
+\addlinespace
+RMT-style  & 1x    & 32{,}768 & 0.031 \\
+RMT-style  & 1/2x  & 16{,}384 & 0.031 \\
+RMT-style  & 1/4x  & 8{,}192  & 0.030 \\
+RMT-style  & 1/8x  & 4{,}096  & $0.062 \pm 0.087$ (0.123, 0.000) \\
+\addlinespace
+KVM-style  & 1x    & 32{,}768 & 1.000 \\
+KVM-style  & 1/2x  & 16{,}384 & 1.000 \\
+KVM-style  & 1/4x  & 8{,}192  & 0.996 \\
+KVM-style  & 1/8x  & 4{,}096  & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Needle-128 accuracy across compressed memory budget. Single run
+per point.}
+\label{tab:budgetcurve-needle}
+\begin{tabular}{lrrr}
+\toprule
+Model & Budget & Compressed Mem. Floats & Accuracy \\
+\midrule
+Per-token  & 1/8x & 4{,}544  & 1.000 \\
+Per-token  & 1/4x & 9{,}088  & 1.000 \\
+Per-token  & 1/2x & 18{,}176 & 1.000 \\
+Per-token  & 1x   & 36{,}352 & 1.000 \\
+\addlinespace
+Recurrent  & 1/8x & 4{,}096  & 0.015 \\
+Recurrent  & 1/4x & 8{,}192  & 0.015 \\
+Recurrent  & 1/2x & 16{,}384 & 0.015 \\
+Recurrent  & 1x   & 32{,}768 & 0.015 \\
+\addlinespace
+RMT-style  & 1/8x & 4{,}096  & 1.000 \\
+RMT-style  & 1/4x & 8{,}192  & 1.000 \\
+RMT-style  & 1/2x & 16{,}384 & 0.689 \\
+RMT-style  & 1x   & 32{,}768 & 0.807 \\
+\addlinespace
+KVM-style  & 1/8x & 4{,}096  & 1.000 \\
+KVM-style  & 1/4x & 8{,}192  & 1.000 \\
+KVM-style  & 1/2x & 16{,}384 & 1.000 \\
+KVM-style  & 1x   & 32{,}768 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/budget_curve_needle.pdf}
+\caption{Needle-128 accuracy across compressed memory budget. The x-axis
+expresses compressed-state capacity as a fraction of each architecture's
+own \(1\times\) setting; exact state sizes are reported in
+Table~\ref{tab:budgetcurve-needle}. Per-token and KVM-style remain at
+ceiling throughout the tested range, whereas custom recurrent memory
+remains near floor. RMT-style is non-monotonic in this sweep.}
+\label{fig:budgetcurve-needle}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/rmt_vs_per_token.pdf}
+\caption{Accuracy of all evaluated architectures on representative copy, needle, and random-KV settings. Bars show means across three independent seeds, and error bars show one standard deviation; values correspond to Tables~\ref{tab:basecopy}
+and~\ref{tab:baseneedle}.}
+\label{fig:rmt_vs_per_token}
+\end{figure}
+
+\subsection{Token Salience and Retention}
+\label{sec:salience-retention}
+
+For each token-indexed memory slot, we measure salience as the increase
+in target loss produced by zeroing that slot while leaving all other
+memory states unchanged. Slots are ranked per example by this loss
+increase, after which only the highest-ranked fraction is retained at
+evaluation time; dropped slots are replaced with zero memory. Random and
+uniform-stride retention at the same memory fraction serve as
+equal-capacity controls.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\linewidth]{figures/retention_copy32.png}
+\caption{Copy-32 accuracy at matched 50\% memory budget: oracle
+salience-based selection nearly matches the full-memory ceiling, while
+random and stride selection at the identical budget collapse toward
+floor.}
+\label{fig:retention}
+\end{figure}
+
+Copy-32 exhibits substantial but highly structured redundancy. Retaining
+the oracle-selected top 50\% of token memories preserves 0.983 accuracy,
+compared with 1.000 using the full cache. Random and uniform-stride
+retention at the same capacity achieve only 0.509 and 0.492. The effect
+does not imply that token identity is dispensable: even oracle selection
+falls to 0.463 at 25\% retention and 0.191 at 10\%. Rather, the result
+suggests that useful information is concentrated in a subset of
+token-indexed states, but that this subset is strongly position- or
+content-dependent.
+
+We restrict this analysis to copy-32, where the full-memory model provides
+a stable ceiling and the per-example token ablations yield a well-defined
+ranking over retained states. We therefore interpret this experiment
+specifically as evidence about redundancy within the successful copy
+representation rather than as a general retention policy.
+
+\clearpage
+\subsection{Real-Data Run Configuration}
+
+% \begin{table}[h]
+% \centering
+% \small
+% \caption{Batch size, optimizer-step count, learning rate, and actual
+% training-token exposure for the real-data configurations reported in the
+% main text. Rows group architectures that share the same run
+% configuration.}
+% \label{tab:run-configs}
+% \setlength{\tabcolsep}{3pt}
+% \begin{tabular}{@{}llrrrr@{}}
+% \toprule
+% Scale / Dataset & Models & LR & Batch Size & Optimizer Steps & Training Tokens \\
+% \midrule
+% 7M TinyStories & baseline, per-token, recurrent & \(5\times10^{-4}\) & 128 & 28{,}930 & 474M \\
+% 7M TinyStories & KVM-style & \(3\times10^{-4}\) & 96 & 38{,}574 & 474M \\
+% 7M TinyStories & RMT-style & \(3\times10^{-4}\) & 64 & 57{,}861 & 474M \\
+% 7M WikiText-103 & baseline, per-token, recurrent & \(5\times10^{-4}\) & 128 & 7{,}271 & 119M \\
+% 7M WikiText-103 & KVM-style & \(3\times10^{-4}\) & 96 & 9{,}692 & 119M \\
+% 7M WikiText-103 & RMT-style & \(3\times10^{-4}\) & 64 & 14{,}537 & 119M \\
+% \addlinespace
+% 35M TinyStories & baseline, per-token, recurrent & \(3\times10^{-4}\) & 64 & 57{,}861 & 474M \\
+% 35M TinyStories & KVM-style & \(3\times10^{-4}\) & 96 & 38{,}574 & 474M \\
+% 35M TinyStories & RMT-style & \(3\times10^{-4}\) & 64 & 10{,}000 & 82M \\
+% 35M WikiText-103 & baseline, per-token, recurrent & \(3\times10^{-4}\) & 64 & 14{,}537 & 119M \\
+% 35M WikiText-103 & KVM-style & \(3\times10^{-4}\) & 96 & 9{,}692 & 119M \\
+% 35M WikiText-103 & RMT-style & \(3\times10^{-4}\) & 64 & 10{,}000 & 82M \\
+% \addlinespace
+% 100M TinyStories & baseline, per-token, KVM-style & \(3\times10^{-4}\) & 32 & 115{,}721 & 474M \\
+% 100M TinyStories & recurrent & \(3\times10^{-4}\) & 4 & 243{,}000 & 124M \\
+% 100M WikiText-103 & baseline, per-token, KVM-style & \(3\times10^{-4}\) & 32 & 29{,}074 & 119M \\
+% 100M WikiText-103 & recurrent & \(3\times10^{-4}\) & 32 & 29{,}074 & 119M \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[!ht]
+\centering
+\small
+\caption{Batch size, optimizer-step count, learning rate, and training-token
+exposure for the completed real-data configurations reported in the main
+text. Rows group architectures that share the same run configuration.}
+\label{tab:run-configs}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Scale / Dataset & Models & LR & Batch Size & Optimizer Steps & Training Tokens \\
+\midrule
+7M TinyStories & baseline, per-token, recurrent & \(5\times10^{-4}\) & 128 & 28{,}930 & 473{,}992{,}192 \\
+7M TinyStories & KVM-style & \(5\times10^{-4}\) & 96 & 38{,}574 & 473{,}992{,}192 \\
+7M TinyStories & RMT-style & \(5\times10^{-4}\) & 64 & 57{,}861 & 473{,}992{,}192 \\
+7M WikiText-103 & baseline, per-token, recurrent & \(5\times10^{-4}\) & 128 & 7{,}271 & 119{,}085{,}056 \\
+7M WikiText-103 & KVM-style & \(5\times10^{-4}\) & 96 & 9{,}692 & 119{,}085{,}056 \\
+7M WikiText-103 & RMT-style & \(5\times10^{-4}\) & 64 & 14{,}537 & 119{,}085{,}056 \\
+\addlinespace
+35M TinyStories & baseline, per-token, recurrent & \(3\times10^{-4}\) & 64 & 57{,}861 & 473{,}992{,}192 \\
+35M TinyStories & KVM-style & \(3\times10^{-4}\) & 96 & 38{,}574 & 473{,}992{,}192 \\
+35M TinyStories & RMT-style & \(3\times10^{-4}\) & 4 & 925{,}766 & 473{,}992{,}192 \\
+35M WikiText-103 & baseline, per-token, recurrent & \(3\times10^{-4}\) & 64 & 14{,}537 & 119{,}085{,}056 \\
+35M WikiText-103 & KVM-style & \(3\times10^{-4}\) & 96 & 9{,}692 & 119{,}085{,}056 \\
+35M WikiText-103 & RMT-style & \(3\times10^{-4}\) & 4 & 232{,}588 & 119{,}085{,}056 \\
+\addlinespace
+100M TinyStories & baseline, per-token, KVM-style & \(3\times10^{-4}\) & 32 & 115{,}721 & 473{,}992{,}192 \\
+100M TinyStories & RMT-style & \(3\times10^{-4}\) & 32 & 115{,}721 & 473{,}992{,}192 \\
+100M TinyStories & recurrent & \(3\times10^{-4}\) & 4 & 925{,}766 & 473{,}992{,}192 \\
+100M WikiText-103 & baseline, per-token, KVM-style & \(3\times10^{-4}\) & 32 & 29{,}074 & 119{,}085{,}056 \\
+100M WikiText-103 & RMT-style & \(3\times10^{-4}\) & 32 & 29{,}074 & 119{,}085{,}056 \\
+100M WikiText-103 & recurrent & \(3\times10^{-4}\) & 32 & 29{,}074 & 119{,}085{,}056 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Associative Memory: Copy and Random-KV Probes}
+\label{sec:assoc-appendix}
+
+Table~\ref{tab:assoc_copy} compares custom recurrent memory against explicit
+associative read/write memory on the copy task, at the same \texttt{256x128}
+persistent-memory shape. The associative model has more parameters, since
+it adds explicit read/write projections (Section~\ref{sec:memory-budget}).
+
+\begin{table}[h]
+\centering
+\caption{Custom recurrent vs.\ associative recurrent, copy task, matched
+\texttt{256x128} memory shape.}
+\label{tab:assoc_copy}
+\begin{tabular}{lrr}
+\toprule
+Copy Length & Custom Recurrent & Assoc.\ Recurrent \\
+\midrule
+16 & 0.942 & 0.998 \\
+32 & 0.046 & 0.064 \\
+64 & 0.031 & 0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Associative memory improves short and medium copy length but does not solve
+long exact copying. At length 64, the associative memory values become
+unstable (delta norm 2141.6, value norm 2309.0 -- against custom recurrent's
+1.6 and 1.6 at the same length), motivating the write-source normalization
+tested next.
+
+\begin{table}[h]
+\centering
+\caption{Raw vs.\ write-normalized associative memory, copy task.}
+\label{tab:assoc_copy_writenorm}
+\begin{tabular}{lrr}
+\toprule
+Copy Length & Assoc.\ Raw & Assoc.\ Write-Norm \\
+\midrule
+16 & 0.998 & 0.941 \\
+32 & 0.064 & 0.053 \\
+64 & 0.023 & 0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Write-source normalization controls the magnitude instability (token-out
+norm at length 64 drops from an unstable regime to 732.8, and value norm to
+24.0) but does not improve dense exact copying, indicating that
+controlling write magnitude alone is insufficient to recover dense exact
+copying.
+
+Table~\ref{tab:assoc_copy2x} isolates the effect of doubling the few-rich
+memory budget alone (\texttt{256x128} $\to$ \texttt{512x128}, raw
+associative, no normalization).
+
+\begin{table}[h]
+\centering
+\caption{Effect of doubling few-rich memory budget on copy-64.}
+\label{tab:assoc_copy2x}
+\begin{tabular}{llrrr}
+\toprule
+Model & Shape & Params & Mem Floats & Copy-64 \\
+\midrule
+Custom recurrent & \texttt{256x128} & 471{,}936 & 32{,}768 & 0.031 \\
+Assoc.\ recurrent & \texttt{256x128} & 632{,}704 & 32{,}768 & 0.023 \\
+Custom recurrent & \texttt{512x128} & 471{,}936 & 65{,}536 & 0.031 \\
+Assoc.\ recurrent & \texttt{512x128} & 698{,}240 & 65{,}536 & 0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In these runs, doubling the budget does not improve copy-64 for either variant. Because
+copy accuracy is measured over many copied tokens (195{,}000 predictions at
+this length), this tie is not a coarse-evaluation artifact. The custom
+recurrent write entropy at \texttt{512x128} is 0.693 -- within 0.001 of
+$\ln(2)$. The diagnostic's write distribution is normalized over source-token
+positions for each destination slot, so this value indicates an
+effective support of roughly two source positions per slot. It does not
+measure how many of the 512 destination slots are active and therefore does
+not, by itself, establish slot collapse.
+
+Table~\ref{tab:assoc_kv} reports the same custom-vs-associative comparison on
+random key--value retrieval, at matched \texttt{256x128} shape.
+
+\begin{table}[h]
+\centering
+\caption{Custom recurrent vs.\ associative recurrent, random KV retrieval,
+matched \texttt{256x128} memory shape.}
+\label{tab:assoc_kv}
+\begin{tabular}{lrr}
+\toprule
+Pairs & Custom Recurrent & Assoc.\ Recurrent \\
+\midrule
+4  & 0.328 & 0.314 \\
+8  & 0.234 & 0.222 \\
+16 & 0.123 & 0.121 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Associative memory is slightly worse than custom recurrent at every tested
+pair count here, despite more parameters at the same memory budget.
+Write-source normalization does not change this picture
+(Table~\ref{tab:assoc_kv_writenorm}) -- it leaves 4 and 8 pairs unchanged
+and is measurably worse at 16 pairs (0.121 $\to$ 0.107), indicating the
+gap-32 needle improvement seen in Table~\ref{tab:assoc_needle32} does
+not generalize to the random-KV settings tested here.
+
+\begin{table}[h]
+\centering
+\caption{Raw vs.\ write-normalized associative memory, random KV retrieval.}
+\label{tab:assoc_kv_writenorm}
+\begin{tabular}{lrr}
+\toprule
+Pairs & Assoc.\ Raw & Assoc.\ Write-Norm \\
+\midrule
+4  & 0.314 & 0.314 \\
+8  & 0.222 & 0.222 \\
+16 & 0.121 & 0.107 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\subsection{Last-Token Recurrent Update}
+
+Section~\ref{sec:custom-recurrent} lists mean pooling, cross-attention, and a last-token update as
+the three tested custom recurrent write mechanisms. Table~\ref{tab:lasttoken}
+reports the last-token variant against cross-attention on both copy and
+needle, at matched shape.
+
+\begin{table}[h]
+\centering
+\caption{Cross-attention vs.\ last-token recurrent update.}
+\label{tab:lasttoken}
+\begin{tabular}{lrr}
+\toprule
+Task / Length & Cross-Attn Recurrent & Last-Token Recurrent \\
+\midrule
+Copy-16   & 0.942 & 0.942 \\
+Copy-32   & 0.045 & 0.046 \\
+Copy-64   & 0.030 & 0.031 \\
+Needle-16 & 1.000 & 1.000 \\
+Needle-32 & 0.016 & 0.016 \\
+Needle-64 & 0.015 & 0.018 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The last-token update does not fix the recurrent collapse either, indicating
+the custom recurrent failure is not specific to mean pooling or
+cross-attention -- a third, structurally different update rule shows the
+same pattern.
+
+\FloatBarrier
+\subsection{Associative Memory: Additional Runs and Diagnostics}
+
+Table~\ref{tab:assoc_needle32} reports results across repeated runs for
+write-normalized associative memory on needle-32, showing the bimodal
+pattern summarized in Section~\ref{sec:assoc-negative}.
+
+\begin{table}[h]
+\centering
+\caption{Write-normalized associative memory, needle gap 32, four independent runs.}
+\label{tab:assoc_needle32}
+\begin{tabular}{lr}
+\toprule
+Run & Needle-32 Accuracy \\
+\midrule
+0 & 0.591 \\
+1 & 0.029 \\
+2 & 0.019 \\
+3 & 0.999 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:assoc_needle64_2x} reports results across repeated runs for raw
+associative memory at 2x memory budget on needle-64.
+
+\begin{table}[h]
+\centering
+\caption{Raw associative memory, \texttt{512x128} shape (2x budget),
+needle gap 64, four independent runs.}
+\label{tab:assoc_needle64_2x}
+\begin{tabular}{lr}
+\toprule
+Run & Needle-64 Accuracy \\
+\midrule
+0 & 0.227 \\
+1 & 0.018 \\
+2 & 0.017 \\
+3 & 0.015 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Diagnostics for the best-performing run in
+Table~\ref{tab:assoc_needle64_2x} (custom recurrent shown for comparison):
+
+% \begin{table}[h]
+% \centering
+% \caption{Diagnostics at \texttt{512x128} shape, needle-64, first run.}
+% \begin{tabular}{lrrrrrr}
+% \toprule
+% Model & Read Entropy & Write Entropy & Delta Norm & Value Norm & Token Out Norm & Candidate Norm \\
+% \midrule
+% Custom recurrent & -- & 3.190 & 0.044 & 0.075 & -- & -- \\
+% Assoc.\ recurrent & 6.238 & 3.112 & 10.498 & 6.861 & 36.120 & 29.309 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}
+
+\begin{table}[!ht]
+\centering
+\caption{Diagnostics at 512x128 shape, needle-64, first run.}
+\label{tab:assoc-diagnostics}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Model &
+\shortstack{Read\\Entropy} &
+\shortstack{Write\\Entropy} &
+\shortstack{Delta\\Norm} &
+\shortstack{Value\\Norm} &
+\shortstack{Token Out\\Norm} &
+\shortstack{Candidate\\Norm} \\
+\midrule
+Custom recurrent & -- & 3.190 & 0.044 & 0.075 & -- & -- \\
+Assoc. recurrent  & 6.238 & 3.112 & 10.498 & 6.861 & 36.120 & 29.309 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The assoc.\ recurrent read entropy of 6.238 is within 0.001 of
+$\ln(512) \approx 6.2383$, the maximum possible entropy for a uniform
+distribution over 512 slots. The read distribution in this run is therefore
+close to uniform rather than sharply content-addressed, despite its higher
+retrieval accuracy. The intended selective associative-lookup behavior is
+not observed.
+
+\FloatBarrier
+\subsection{KVM-Style Memory: Slot-Usage Diagnostics}
+\label{sec:kvm-diagnostics}
+
+To check whether KVM-style memory's synthetic-task success
+(Section~\ref{sec:kvm-results}) reflects broad use of its compressed
+state or collapse onto a few privileged slots -- the failure mode
+identified for custom recurrent and associative memory in
+Section~\ref{sec:assoc-negative} -- we log the final accumulation count
+(\texttt{state\_vlen}) per slot after training, at the same
+\texttt{2x128x64} synthetic shape (32,768 floats) used in
+Section~\ref{sec:results}. Active is the number of slots with any writes
+per layer; Effective is the exponential of the entropy of the load
+distribution across slots (equal to Active only under perfectly uniform
+load); Top1/Top5 Load are the fraction of all writes received by the
+single busiest slot and the five busiest slots.
+
+\begin{table}[h]
+\centering
+\caption{KVM-style slot-usage diagnostics, \texttt{2x128x64} shape
+(32,768 floats). Both layers reported as Layer 0 / Layer 1.}
+\label{tab:kvm-diagnostics}
+\begin{tabular}{lrrrrr}
+\toprule
+Task & Accuracy & Active/Effective (L0) & Active/Effective (L1) & Top1 Load & Top5 Load \\
+\midrule
+Copy-128   & 1.000 & 128 / 125.0 & 128 / 121.8 & 0.012 / 0.021 & 0.058 / 0.081 \\
+Needle-128 & 1.000 & 96 / 96.0   & 96 / 96.0   & 0.010 / 0.010 & 0.052 / 0.052 \\
+KV-64      & 0.009 & 96 / 96.0   & 96 / 96.0   & 0.010 / 0.010 & 0.052 / 0.052 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+KVM-style memory uses a large fraction of the available slots (96--128
+active slots per layer), with effective slot counts close to the active
+counts and a near-uniform load. Top1/Top5 loads are far below what a
+collapsed distribution would show. The custom recurrent write-entropy
+diagnostic in Section~\ref{sec:assoc-negative} is defined over source-token
+positions rather than destination-slot load and is therefore not directly
+comparable to this measurement. The KVM load statistics nevertheless rule
+out routing everything into only one or two privileged KVM slots. On
+KV-64, however, slot usage
+is equally broad (96/96 active/effective on both layers, Top1/Top5 loads
+identical to the successful needle-128 run) despite accuracy collapsing
+to 0.009. Broad slot usage is therefore not sufficient for task success.
+
+Inspecting the merge mechanism itself (Section~\ref{sec:kvm-model})
+suggests a possible explanation, though this is inference from the
+implementation rather than new experimental evidence. Once the state is
+full, an overflowing key is assigned to the existing slot with highest
+cosine similarity, without a rejection threshold. Because the stored
+value is subsequently normalized by the slot's accumulation count, slots
+receiving multiple writes represent averages of their assigned values.
+This provides a plausible explanation for poor random-KV performance,
+where distinct key-value bindings must remain separately recoverable.
+The present diagnostics do not measure source identities within
+individual compressed slots, so they do not establish whether value
+blending causes this failure.
+
+\end{document}

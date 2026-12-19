@@ -1,0 +1,5 @@
+seed,data_seed,copy_length,chunk_size,memory_tokens,memory_dim,hidden_size,layers,heads,updater,update_rank,steps,batch_size,train_examples,test_examples,optimizer,lr,weight_decay,grad_clip,loss,cross_weight
+0,3200,32,64,256,128,128,2,4,cross_attention,4,3000,64,30000,3000,AdamW,0.001,0.01,1.0,dense_next_token_cross_copy_weighted,1
+0,3200,32,64,256,128,128,2,4,cross_attention,4,3000,64,30000,3000,AdamW,0.001,0.01,1.0,dense_next_token_cross_copy_weighted,10
+0,3200,32,64,256,128,128,2,4,cross_attention,4,3000,64,30000,3000,AdamW,0.001,0.01,1.0,dense_next_token_cross_copy_weighted,50
+0,3200,32,64,256,128,128,2,4,cross_attention,4,3000,64,30000,3000,AdamW,0.001,0.01,1.0,dense_next_token_cross_copy_weighted,100

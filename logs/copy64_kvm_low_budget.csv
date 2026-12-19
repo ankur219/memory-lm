@@ -1,0 +1,3 @@
+model,recurrent_shape,recurrent_update_style,per_token_memory_dim,assoc_write_norm,assoc_memory_norm,assoc_memory_clip,copy_length,sequence_length,steps,supervise_all_tokens,train_loss,test_copy_accuracy,params,memory_floats,num_memory_tokens,recurrent_memory_dim,training_time_sec,peak_gpu_memory_mb,read_entropy,write_entropy,memory_delta_norm,memory_value_norm,token_out_norm,write_source_norm,write_value_norm,candidate_norm,raw_memory_norm
+kvm,16x128,,,,,,64,131,3000,True,2.0523054599761963,0.9963692307692308,535488,8192,16,128,889.0615088939667,0.0,,,57.76943588256836,4.2741312980651855,,,,,
+kvm,8x128,,,,,,64,131,3000,True,2.048217296600342,1.0,535488,4096,8,128,852.9407222270966,0.0,,,30.756981372833252,1.9667663276195526,,,,,

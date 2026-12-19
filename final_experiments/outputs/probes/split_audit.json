@@ -1,0 +1,32 @@
+[
+  {
+    "split": "original_train",
+    "examples": 30000,
+    "unique_payloads": 30000,
+    "overlap_with_previous_splits": 0
+  },
+  {
+    "split": "original_test",
+    "examples": 3000,
+    "unique_payloads": 3000,
+    "overlap_with_previous_splits": 0
+  },
+  {
+    "split": "train",
+    "examples": 30000,
+    "unique_payloads": 30000,
+    "overlap_with_previous_splits": 0
+  },
+  {
+    "split": "validation",
+    "examples": 3000,
+    "unique_payloads": 3000,
+    "overlap_with_previous_splits": 0
+  },
+  {
+    "split": "test",
+    "examples": 3000,
+    "unique_payloads": 3000,
+    "overlap_with_previous_splits": 0
+  }
+]

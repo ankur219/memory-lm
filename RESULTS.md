@@ -1512,3 +1512,25 @@ Next useful experiments:
    memory is stronger than naive recurrent and RMT-style memory for dense exact
    recall, while KVM-style compressed KV is a strong modern baseline that can
    match per-token on checked needle, short-copy, and real-data LM settings.
+
+## Cross-chunk loss weighting and final diagnostics
+
+The seed-0 Copy-32, chunk-64, 256×128 runs are in
+`runs/cross_chunk_loss_weighting_seed0/`. Cross-chunk accuracy stayed near
+chance at weights 1, 10, 50 and 100 (1.67%, 1.80%, 0.10% and 1.70%,
+respectively, with normal memory). Within-chunk accuracy remained approximately
+100%. These are single-seed observations.
+
+The [final diagnostic report](final_experiments/outputs/REPORT.md) includes
+normal/reset/shuffle evaluations, cross-entropy and token frequencies,
+linear probes, and the conditional random-KV study. Weight 50 predicted EOS
+for 2,763 of 3,000 cross-chunk targets. All 256 slots were identical within
+each example in the inspected custom recurrent checkpoints. Linear probes
+did not demonstrate above-chance decoding. No four-pair KV run reached the
+95% validation threshold, so larger and compressed KV runs were skipped.
+
+Reproduce or resume the study from the repository root with
+`python experiments/run_cross_chunk_loss_weighting.py --check-mask` and
+`python final_experiments/run_study.py --stage all`. The latter uses the
+published Copy-32 checkpoints and skips completed stages. Cached features,
+training states, configurations and per-example diagnostics are included.

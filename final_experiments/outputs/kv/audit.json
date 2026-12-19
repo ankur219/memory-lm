@@ -1,0 +1,29 @@
+[
+  {
+    "pairs": 4,
+    "audited_examples": 1000,
+    "answer_predictor_position": 11,
+    "causal_max_difference": 0.0,
+    "random_input_value_reference": 0.2955,
+    "expected_reference": 0.296875,
+    "uniform_value_reference": 0.0625
+  },
+  {
+    "pairs": 8,
+    "audited_examples": 1000,
+    "answer_predictor_position": 19,
+    "causal_max_difference": 0.0,
+    "random_input_value_reference": 0.182625,
+    "expected_reference": 0.1796875,
+    "uniform_value_reference": 0.0625
+  },
+  {
+    "pairs": 16,
+    "audited_examples": 1000,
+    "answer_predictor_position": 35,
+    "causal_max_difference": 0.0,
+    "random_input_value_reference": 0.121,
+    "expected_reference": 0.12109375,
+    "uniform_value_reference": 0.0625
+  }
+]

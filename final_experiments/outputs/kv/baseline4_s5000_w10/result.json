@@ -1,0 +1,14 @@
+{
+  "label": "baseline4_s5000_w10",
+  "model": "baseline",
+  "pairs": 4,
+  "planned_steps": 5000,
+  "actual_steps": 5000,
+  "answer_weight": 10,
+  "validation_accuracy": 0.3186,
+  "validation_ce": 1.3470636169433594,
+  "accuracy": 0.3296,
+  "answer_ce": 1.342042000770569,
+  "random_input_value_reference": 0.2965,
+  "examples": 5000
+}

@@ -1,0 +1,7 @@
+chunk_size,copy_length,seed,condition,within_correct,within_total,within_accuracy,cross_correct,cross_total,cross_accuracy,checkpoint
+32,16,0,normal,45032,48000,0.9381666666666667,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy16_chunk32_seed0.pt
+32,16,0,reset,42047,48000,0.8759791666666666,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy16_chunk32_seed0.pt
+32,16,0,shuffle,45032,48000,0.9381666666666667,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy16_chunk32_seed0.pt
+64,32,0,normal,93056,96000,0.9693333333333334,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy32_chunk64_seed0.pt
+64,32,0,reset,90041,96000,0.9379270833333333,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy32_chunk64_seed0.pt
+64,32,0,shuffle,93056,96000,0.9693333333333334,3000,3000,1.0,checkpoints/recurrent_memory_ablation/copy32_chunk64_seed0.pt

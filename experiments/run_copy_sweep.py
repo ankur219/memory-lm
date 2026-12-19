@@ -178,6 +178,7 @@ def train_one(
         assoc_memory_norm=args.assoc_memory_norm,
         assoc_memory_clip=args.assoc_memory_clip,
     )
+    cfg.chunk_size = args.chunk_size
     shape_label = (
         f"{cfg.num_memory_tokens}x{cfg.recurrent_memory_dim}"
         if model_name in RECURRENT_LIKE
@@ -296,6 +297,7 @@ def main() -> None:
     parser.add_argument("--num-examples", type=int, default=5000)
     parser.add_argument("--test-examples", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--chunk-size", type=int, default=32, help="Number of tokens per chunk.")
     parser.add_argument("--vocab-tokens", type=int, default=64)
     parser.add_argument(
         "--recurrent-update-style",
@@ -341,6 +343,8 @@ def main() -> None:
     parser.add_argument("--device", default="auto")
     parser.add_argument("--csv-path", default="logs/copy_sweep.csv")
     args = parser.parse_args()
+    if args.chunk_size < 1:
+        parser.error("--chunk-size must be positive")
 
     rows = []
     for copy_length in args.lengths:

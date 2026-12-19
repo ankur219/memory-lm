@@ -211,7 +211,15 @@ class RecurrentMemoryTransformer(nn.Module):
 
         return token_out, memory_out, caches, diagnostics
 
-    def forward(self, input_ids: torch.Tensor, targets: Optional[torch.Tensor] = None):
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        targets: Optional[torch.Tensor] = None,
+        memory_intervention: str = "normal",
+        intervention_generator: Optional[torch.Generator] = None,
+    ):
+        if memory_intervention not in {"normal", "reset", "shuffle"}:
+            raise ValueError("memory_intervention must be normal, reset, or shuffle")
         batch, seq_len = input_ids.shape
         if self.config.per_layer_memory:
             memory = self.initial_memory.unsqueeze(0).expand(batch, -1, -1, -1)
@@ -223,6 +231,15 @@ class RecurrentMemoryTransformer(nn.Module):
 
         for start in range(0, seq_len, self.config.chunk_size):
             end = min(start + self.config.chunk_size, seq_len)
+            if start > 0 and memory_intervention == "reset":
+                memory = torch.zeros_like(memory)
+            elif start > 0 and memory_intervention == "shuffle":
+                if batch < 2:
+                    raise ValueError("shuffle intervention requires batch size >= 2")
+                order = torch.randperm(batch, device=input_ids.device, generator=intervention_generator)
+                while torch.any(order == torch.arange(batch, device=input_ids.device)):
+                    order = torch.randperm(batch, device=input_ids.device, generator=intervention_generator)
+                memory = memory.index_select(0, order)
             token_embeddings = self.embed_tokens(input_ids[:, start:end])
             token_out, memory, caches, diagnostics = self._run_chunk(token_embeddings, memory)
             outputs.append(token_out)

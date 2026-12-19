@@ -1,0 +1,5 @@
+model,recurrent_shape,recurrent_update_style,per_token_memory_dim,assoc_write_norm,assoc_memory_norm,assoc_memory_clip,gap_length,sequence_length,steps,supervise_all_tokens,answer_loss_weight,train_loss,test_answer_accuracy,params,memory_floats,num_memory_tokens,recurrent_memory_dim,training_time_sec,peak_gpu_memory_mb,read_entropy,write_entropy,memory_delta_norm,memory_value_norm,token_out_norm,write_source_norm,write_value_norm,candidate_norm,raw_memory_norm
+per_token,,,64,,,,128,142,3000,True,10.0,3.774604558944702,1.0,477056,36352,,,236.16646099090576,0.0,,,,,,,,,
+per_token,,,32,,,,128,142,3000,True,10.0,3.7749853134155273,1.0,444288,18176,,,258.5908958911896,0.0,,,,,,,,,
+per_token,,,16,,,,128,142,3000,True,10.0,3.7739479541778564,1.0,427904,9088,,,265.3003029823303,0.0,,,,,,,,,
+per_token,,,8,,,,128,142,3000,True,10.0,3.7751376628875732,1.0,419712,4544,,,252.71811294555664,0.0,,,,,,,,,

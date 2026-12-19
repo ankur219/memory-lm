@@ -1,0 +1,14 @@
+{
+  "label": "baseline4_s15000_w1",
+  "model": "baseline",
+  "pairs": 4,
+  "planned_steps": 15000,
+  "actual_steps": 15000,
+  "answer_weight": 1,
+  "validation_accuracy": 0.311,
+  "validation_ce": 1.6453594816207886,
+  "accuracy": 0.3002,
+  "answer_ce": 1.67835289478302,
+  "random_input_value_reference": 0.2965,
+  "examples": 5000
+}
